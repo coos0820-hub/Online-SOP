@@ -109,11 +109,12 @@ table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}th,td{b
 <div id="app"></div>
 <script>
 'use strict';
-const APPVER='v0.1.0';
+const APPVER='v0.1.1';
 document.getElementById('ver').textContent=APPVER;
 const PROCS=[['10','拆解檢查'],['20','噴砂清洗'],['30','檢整組裝'],['40','噴漆塗層'],['50','性能測試']];
 const DEF_FAMILIES=["R5","Mink","COBRA","Seco","Dolphin","Panda","Puma","Samos","Fossa","Huckepack","其他品牌"];
 const MARKER='_READONLY_COPY.json';
+const procName=c=>(PROCS.find(p=>p[0]===c)||[0,''])[1];
 const STLBL={draft:'草稿',pending:'待核准',effective:'生效',obsolete:'已廢止',void:'已捨棄'};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -225,12 +226,12 @@ const IMG={};
 async function imgURL(docId,file){const k=docId+'/'+file;if(IMG[k])return IMG[k];
   try{const d=await subdir(await subdir(await subdir(S.root,'docs'),docId),'img');const f=await(await d.getFileHandle(file)).getFile();IMG[k]=URL.createObjectURL(f)}catch(e){IMG[k]=''}return IMG[k]}
 async function hydrate(el){for(const im of (el||document).querySelectorAll('img[data-f]')){if(im.src)continue;const u=im.dataset.blob?im.dataset.blob:await imgURL(im.dataset.d,im.dataset.f);if(u)im.src=u;else im.closest('.pic')?.classList.add('miss')}}
-function marksSvg(p){const W=p.w||1600,H=p.h||1200,sw=Math.max(W,H)/180;
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${(p.marks||[]).map(m=>{
+function marksSvg(p){const W=+p.w||1600,H=+p.h||1200,sw=Math.max(W,H)/180;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${(Array.isArray(p.marks)?p.marks:[]).map(m0=>{const m={};for(const k of ['x','y','w','h','x1','y1','x2','y2'])m[k]=+m0[k]||0;m.t=m0.t==='rect'?'rect':'arrow';
     if(m.t==='rect')return `<rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" fill="none" stroke="#e11d48" stroke-width="${sw}" rx="${sw}"/>`;
     const a=Math.atan2(m.y2-m.y1,m.x2-m.x1),L=sw*5,p1=[m.x2-L*Math.cos(a-0.45),m.y2-L*Math.sin(a-0.45)],p2=[m.x2-L*Math.cos(a+0.45),m.y2-L*Math.sin(a+0.45)];
     return `<line x1="${m.x1}" y1="${m.y1}" x2="${m.x2-Math.cos(a)*L*0.6}" y2="${m.y2-Math.sin(a)*L*0.6}" stroke="#e11d48" stroke-width="${sw}" stroke-linecap="round"/><polygon points="${m.x2},${m.y2} ${p1} ${p2}" fill="#e11d48"/>`}).join('')}</svg>`}
-function picHtml(docId,p,cls,attr){const ar=(p.w||4)+'/'+(p.h||3);
+function picHtml(docId,p,cls,attr){const ar=(+p.w||4)+'/'+(+p.h||3);
   return `<div class="pic ${cls||''}" style="aspect-ratio:${ar}" ${attr||''}><img data-d="${esc(docId)}" data-f="${esc(p.img)}" ${p._blob?`data-blob="${p._blob}"`:''} alt="">${marksSvg(p)}</div>`}
 
 /* ---------- render ---------- */
@@ -280,7 +281,7 @@ function treeHtml(){
       if(S.q&&!pd.length)continue;
       h+=`<div class="pr ${pon?'on':''} ${pd.length?'':'zero'}" data-a="proc" data-f="${esc(f)}" data-p="${c}">${c} ${n} <b>${pd.length}</b></div>`;
       if(pon||S.q)for(const d of pd.sort((a,b)=>(cur(a).no||'').localeCompare(cur(b).no||'')||cur(a).title.localeCompare(cur(b).title))){const r=cur(d);
-        h+=`<div class="dl ${S.doc===d.id?'on':''}" data-a="doc" data-id="${d.id}">${esc(r.title)}${S.admin&&r.status!=='effective'?` <span class="st ${r.status}">${STLBL[r.status]}</span>`:''}</div>`}}}
+        h+=`<div class="dl ${S.doc===d.id?'on':''}" data-a="doc" data-id="${esc(d.id)}">${esc(r.title)}${S.admin&&r.status!=='effective'?` <span class="st ${esc(r.status)}">${esc(STLBL[r.status]||r.status)}</span>`:''}</div>`}}}
   if(S.admin&&!S.ro)h+=`<div style="margin-top:14px"><button class="btn" data-a="newdoc" ${canWrite()?'':'disabled'}>＋ 新增 SOP</button></div>`;
   return h}
 
@@ -289,7 +290,7 @@ function browseView(){
   const d=S.doc&&S.docs[S.doc];
   if(d){const r=S.rev&&d.revs[S.rev]?d.revs[S.rev]:cur(d);main=r?docHtml(d,r):'<div class="empty">沒有可顯示的版本</div>'}
   else if(S.fam&&S.proc){const ps=filtered().filter(x=>cur(x).family.toLowerCase()===S.fam.toLowerCase()&&cur(x).proc===S.proc);
-    main=`<div class="card"><h2>${esc(S.fam)}・${S.proc} ${PROCS.find(p=>p[0]===S.proc)[1]}</h2>${ps.length?`<table><tr><th>文件編號</th><th>名稱</th><th>適用型號</th><th>版次</th><th>步驟</th>${S.admin?'<th>狀態</th>':''}</tr>${ps.map(x=>{const r=cur(x);return `<tr data-a="doc" data-id="${x.id}" style="cursor:pointer"><td>${esc(r.no||'（未編號）')}</td><td>${esc(r.title)}</td><td>${r.models&&r.models.length?r.models.map(esc).join('、'):'全部'}</td><td>${revTxt(r.rev)}</td><td>${(r.steps||[]).length}</td>${S.admin?`<td><span class="st ${r.status}">${STLBL[r.status]}</span></td>`:''}</tr>`}).join('')}</table>`:`<p class="hint">這個製程還沒有${S.admin?'':'生效的 '}SOP。</p>`}</div>`}
+    main=`<div class="card"><h2>${esc(S.fam)}・${esc(S.proc)} ${esc(procName(S.proc))}</h2>${ps.length?`<table><tr><th>文件編號</th><th>名稱</th><th>適用型號</th><th>版次</th><th>步驟</th>${S.admin?'<th>狀態</th>':''}</tr>${ps.map(x=>{const r=cur(x);return `<tr data-a="doc" data-id="${esc(x.id)}" style="cursor:pointer"><td>${esc(r.no||'（未編號）')}</td><td>${esc(r.title)}</td><td>${r.models&&r.models.length?r.models.map(esc).join('、'):'全部'}</td><td>${revTxt(r.rev)}</td><td>${(r.steps||[]).length}</td>${S.admin?`<td><span class="st ${esc(r.status)}">${esc(STLBL[r.status]||r.status)}</span></td>`:''}</tr>`}).join('')}</table>`:`<p class="hint">這個製程還沒有${S.admin?'':'生效的 '}SOP。</p>`}</div>`}
   else main=`<div class="empty">${visibleDocs().length?'← 從左邊選機種、製程和 SOP':(S.admin?'還沒有 SOP，按左下「＋ 新增 SOP」開始。':'目前還沒有生效的 SOP。')}</div>`;
   return `<div class="wrap"><nav>${treeHtml()}</nav><main>${main}</main></div>`}
 
@@ -303,8 +304,8 @@ function docHtml(d,r){
     if(r.status==='effective'&&!wk)acts+=` <button class="btn" data-a="revise" ${canWrite()&&!d.bad.length?'':'disabled'}>📝 改版</button>`}
   return `${isOld?`<div class="bar" style="border-radius:8px;margin-bottom:10px">這是已廢止的舊版（${revTxt(r.rev)}），不是目前的生效版本。<button class="btn s o" data-a="cur">回到目前版本</button></div>`:''}
   ${r.status==='draft'&&r.rejectNote?`<div class="bar err" style="border-radius:8px;margin-bottom:10px">退回原因：${esc(r.rejectNote)}</div>`:''}
-  <div class="card"><div style="display:flex;justify-content:space-between;align-items:start;gap:10px;flex-wrap:wrap"><div><h2>${esc(r.title)} ${S.admin||r.status!=='effective'?`<span class="st ${r.status}">${STLBL[r.status]}</span>`:''}</h2>
-  <div class="meta"><span>文件編號 <b>${esc(r.no||'（核准時編號）')}</b></span><span>版次 <b>${revTxt(r.rev)}</b></span><span>${esc(r.family)}・${r.proc} ${esc(PROCS.find(p=>p[0]===r.proc)?.[1]||'')}</span>${r.effDate?`<span>生效 ${esc(r.effDate)}</span>`:''}<span>作成 ${esc(r.author||'')}</span>${r.approvedBy?`<span>核准 ${esc(r.approvedBy)}</span>`:''}<span>共 ${(r.steps||[]).length} 步</span></div>
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:start;gap:10px;flex-wrap:wrap"><div><h2>${esc(r.title)} ${S.admin||r.status!=='effective'?`<span class="st ${esc(r.status)}">${esc(STLBL[r.status]||r.status)}</span>`:''}</h2>
+  <div class="meta"><span>文件編號 <b>${esc(r.no||'（核准時編號）')}</b></span><span>版次 <b>${revTxt(r.rev)}</b></span><span>${esc(r.family)}・${esc(r.proc)} ${esc(procName(r.proc))}</span>${r.effDate?`<span>生效 ${esc(r.effDate)}</span>`:''}<span>作成 ${esc(r.author||'')}</span>${r.approvedBy?`<span>核准 ${esc(r.approvedBy)}</span>`:''}<span>共 ${(r.steps||[]).length} 步</span></div>
   <div style="margin-top:4px"><span class="tag blue">適用型號</span>${r.models&&r.models.length?r.models.map(m=>`<span class="tag">${esc(m)}</span>`).join(''):'<span class="tag">全部</span>'}</div>
   ${r.source?`<div class="hint" style="margin-top:4px">來源：${esc(r.source)}</div>`:''}</div><div>${acts}</div></div>
   <div class="boxes"><div class="bx"><h4>🦺 防護裝備</h4>${esc(r.ppe||'—')}</div><div class="bx"><h4>🔧 工具／治具</h4>${esc(r.tools||'—')}</div><div class="bx"><h4>📦 料件</h4>${esc(r.parts||'—')}</div></div></div>
@@ -401,15 +402,15 @@ function approveView(){
   const pend=Object.values(S.docs).filter(d=>working(d)?.status==='pending');
   const all=Object.values(S.docs).flatMap(d=>revs(d).filter(r=>r.status!=='void')).sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||'')).slice(0,30);
   return `<main style="max-width:1150px;margin:0 auto"><div class="card"><h2>✅ 待核准（${pend.length}）</h2>
-  ${pend.length?pend.map(d=>{const r=working(d),e=effective(d);return `<div class="card" style="background:#fafbfd"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>${esc(r.no||'（新）')} ${esc(r.title)}</b>　${esc(r.family)}／${r.proc} ${PROCS.find(p=>p[0]===r.proc)[1]}　${revTxt(r.rev)}${e?'（修訂）':'（新制定）'}<div class="hint">作成 ${esc(r.author)}・送出 ${esc((r.submittedAt||'').slice(0,10))}・修訂原因：${esc(r.reason||'')}${r.source?'・來源：'+esc(r.source):''}</div></div>
-  <div><button class="btn o" data-a="doc" data-id="${d.id}">審閱全文</button> <button class="btn g" data-a="approve" data-id="${d.id}" ${canWrite()?'':'disabled'}>核准發佈</button> <button class="btn r" data-a="reject" data-id="${d.id}" ${canWrite()?'':'disabled'}>退回</button></div></div>
+  ${pend.length?pend.map(d=>{const r=working(d),e=effective(d);return `<div class="card" style="background:#fafbfd"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>${esc(r.no||'（新）')} ${esc(r.title)}</b>　${esc(r.family)}／${esc(r.proc)} ${procName(r.proc)}　${revTxt(r.rev)}${e?'（修訂）':'（新制定）'}<div class="hint">作成 ${esc(r.author)}・送出 ${esc((r.submittedAt||'').slice(0,10))}・修訂原因：${esc(r.reason||'')}${r.source?'・來源：'+esc(r.source):''}</div></div>
+  <div><button class="btn o" data-a="doc" data-id="${esc(d.id)}">審閱全文</button> <button class="btn g" data-a="approve" data-id="${esc(d.id)}" ${canWrite()?'':'disabled'}>核准發佈</button> <button class="btn r" data-a="reject" data-id="${esc(d.id)}" ${canWrite()?'':'disabled'}>退回</button></div></div>
   <div style="margin-top:8px;font-size:14px;line-height:1.8"><b>${e?revTxt(e.rev)+' → '+revTxt(r.rev)+' 差異':'內容'}</b>${diffHtml(e,r)}</div></div>`}).join(''):'<p class="hint">沒有待核准的 SOP。</p>'}</div>
-  <div class="card"><h2 style="font-size:17px">最近異動</h2><table><tr><th>文件</th><th>機種／製程</th><th>版次</th><th>狀態</th><th>更新</th></tr>${all.map(r=>`<tr data-a="doc" data-id="${r.docId}" data-r="${r.rev}" style="cursor:pointer"><td>${esc(r.no||'（未編號）')} ${esc(r.title)}</td><td>${esc(r.family)}／${r.proc}</td><td>${revTxt(r.rev)}</td><td><span class="st ${r.status}">${STLBL[r.status]}</span></td><td>${esc((r.updatedAt||'').slice(0,16).replace('T',' '))}</td></tr>`).join('')}</table></div></main>`}
+  <div class="card"><h2 style="font-size:17px">最近異動</h2><table><tr><th>文件</th><th>機種／製程</th><th>版次</th><th>狀態</th><th>更新</th></tr>${all.map(r=>`<tr data-a="doc" data-id="${esc(r.docId)}" data-r="${r.rev}" style="cursor:pointer"><td>${esc(r.no||'（未編號）')} ${esc(r.title)}</td><td>${esc(r.family)}／${esc(r.proc)}</td><td>${revTxt(r.rev)}</td><td><span class="st ${esc(r.status)}">${esc(STLBL[r.status]||r.status)}</span></td><td>${esc((r.updatedAt||'').slice(0,16).replace('T',' '))}</td></tr>`).join('')}</table></div></main>`}
 
 /* ---------- history ---------- */
 function histDlg(){const d=S.docs[S.doc];
   const list=revs(d).filter(r=>S.admin||r.status==='effective'||r.status==='obsolete');
-  const m=document.createElement('div');m.className='mask';m.innerHTML=`<div class="dlg" style="min-width:640px"><h3>修訂紀錄</h3><table><tr><th>版次</th><th>狀態</th><th>修訂原因</th><th>作成</th><th>核准</th><th>生效日</th><th></th></tr>${list.reverse().map(r=>`<tr><td>${revTxt(r.rev)}</td><td><span class="st ${r.status}">${STLBL[r.status]}</span></td><td>${esc(r.reason||'')}${r.rejectNote?'<div class="hint">退回：'+esc(r.rejectNote)+'</div>':''}</td><td>${esc(r.author||'')}</td><td>${esc(r.approvedBy||'')}${r.approvedAt?'<div class="hint">'+esc(r.approvedAt.slice(0,10))+'</div>':''}</td><td>${esc(r.effDate||'')}</td><td>${r.status==='void'?'':`<button class="btn s o" data-r="${r.rev}">查看</button>`}</td></tr>`).join('')}</table>${d.bad.length?`<p class="hint">另有 ${d.bad.length} 個版本檔讀不到：${d.bad.map(esc).join('、')}</p>`:''}<div class="row"><button class="btn o" data-x="c">關閉</button></div></div>`;
+  const m=document.createElement('div');m.className='mask';m.innerHTML=`<div class="dlg" style="min-width:640px"><h3>修訂紀錄</h3><table><tr><th>版次</th><th>狀態</th><th>修訂原因</th><th>作成</th><th>核准</th><th>生效日</th><th></th></tr>${list.reverse().map(r=>`<tr><td>${revTxt(r.rev)}</td><td><span class="st ${esc(r.status)}">${esc(STLBL[r.status]||r.status)}</span></td><td>${esc(r.reason||'')}${r.rejectNote?'<div class="hint">退回：'+esc(r.rejectNote)+'</div>':''}</td><td>${esc(r.author||'')}</td><td>${esc(r.approvedBy||'')}${r.approvedAt?'<div class="hint">'+esc(r.approvedAt.slice(0,10))+'</div>':''}</td><td>${esc(r.effDate||'')}</td><td>${r.status==='void'?'':`<button class="btn s o" data-r="${r.rev}">查看</button>`}</td></tr>`).join('')}</table>${d.bad.length?`<p class="hint">另有 ${d.bad.length} 個版本檔讀不到：${d.bad.map(esc).join('、')}</p>`:''}<div class="row"><button class="btn o" data-x="c">關閉</button></div></div>`;
   document.body.appendChild(m);m.onclick=e=>{if(e.target.dataset.x==='c'||e.target===m)m.remove();const rv=e.target.dataset.r;if(rv){const r=d.revs[rv];S.rev=(r===cur(d))?0:Number(rv);m.remove();render()}}}
 
 /* ---------- editor ---------- */
