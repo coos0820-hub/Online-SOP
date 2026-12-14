@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- D7-C CSP 12/14：只准連自己網站，擋注入後外傳資料 -->
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>線上 SOP</title>
 <style>
@@ -109,7 +110,7 @@ table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}th,td{b
 <div id="app"></div>
 <script>
 'use strict';
-const APPVER='v0.1.1';
+const APPVER='v0.1.2';
 document.getElementById('ver').textContent=APPVER;
 const PROCS=[['10','拆解檢查'],['20','噴砂清洗'],['30','檢整組裝'],['40','噴漆塗層'],['50','性能測試']];
 const DEF_FAMILIES=["R5","Mink","COBRA","Seco","Dolphin","Panda","Puma","Samos","Fossa","Huckepack","其他品牌"];
