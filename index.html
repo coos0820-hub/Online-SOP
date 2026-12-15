@@ -104,13 +104,15 @@ table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}th,td{b
 #lb{cursor:zoom-out}#lb .pic{height:88vh;max-width:96vw;cursor:zoom-out;background:#000}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d2733;color:#fff;padding:8px 16px;border-radius:8px;z-index:90;font-size:14px}
 .start{max-width:640px;margin:60px auto}
+.need{margin-top:6px;background:#fff7ed;border-left:4px solid #ea580c;padding:6px 10px;font-size:14px;white-space:pre-wrap}
+.st.bad{background:#fee2e2;color:#991b1b}.st.done{background:#e5e7eb;color:#374151}
 </style></head><body>
 <header><h1>📖 線上 SOP <small id="ver"></small></h1><span id="where" class="pill" style="display:none"></span><span id="relay" class="pill" style="display:none"></span><span class="sp"></span><span id="hdr"></span></header>
 <div id="bars"></div>
 <div id="app"></div>
 <script>
 'use strict';
-const APPVER='v0.1.2';
+const APPVER='v0.2.0';
 document.getElementById('ver').textContent=APPVER;
 const PROCS=[['10','拆解檢查'],['20','噴砂清洗'],['30','檢整組裝'],['40','噴漆塗層'],['50','性能測試']];
 const DEF_FAMILIES=["R5","Mink","COBRA","Seco","Dolphin","Panda","Puma","Samos","Fossa","Huckepack","其他品牌"];
@@ -217,6 +219,7 @@ async function loadAll(){
         else{d.bad.push(fn);S.bad.push({f:'docs/'+name+'/'+fn,e:r.err||'格式錯誤'})}}
       docs[name]=d}}
     S.docs=docs;
+    S.inbox=S.ro?[]:await scanInbox(root);
   }catch(e){S.err='讀取資料夾失敗：'+e.message}
   S.loading=false;
   if(S.doc&&!S.docs[S.doc])S.doc='';
@@ -243,6 +246,7 @@ function render(){renderHdr();renderBars();
   if(S.view==='edit'&&S.ed){a.innerHTML=editView();hydrate(a);return}
   if(S.view==='approve'){a.innerHTML=approveView();return}
   if(S.view==='settings'){a.innerHTML=settingsView();return}
+  if(S.view==='needs'){a.innerHTML=needsView();return}
   a.innerHTML=browseView();hydrate(a)}
 function renderHdr(){
   const w=$('#where');if(S.root&&S.perm==='ok'){w.style.display='';w.textContent=(S.ro?'🔒 內網唯讀 ':'📁 ')+S.rootName}else w.style.display='none';
@@ -250,7 +254,7 @@ function renderHdr(){
   let h='';
   if(S.root&&S.perm==='ok'&&!S.loading){
     if(S.admin){const pend=Object.values(S.docs).filter(d=>working(d)?.status==='pending').length;
-      h+=`<button class="pill" data-a="go" data-v="browse">檢視</button> <button class="pill" data-a="go" data-v="approve">✅ 待核准${pend?'（'+pend+'）':''}</button> <button class="pill" data-a="go" data-v="settings">⚙ 設定</button> <button class="pill" data-a="logout">🔑 管理者・登出</button>`}
+      h+=`<button class="pill" data-a="go" data-v="browse">檢視</button> <button class="pill" data-a="go" data-v="approve">✅ 待核准${pend?'（'+pend+'）':''}${inboxNew()?'・📥'+inboxNew():''}</button> <button class="pill" data-a="go" data-v="needs">📷 照片需求${needCount()?'（'+needCount()+'）':''}</button> <button class="pill" data-a="go" data-v="settings">⚙ 設定</button> <button class="pill" data-a="logout">🔑 管理者・登出</button>`}
     else if(!S.ro)h+=`<button class="pill" data-a="login">🔑 管理者登入</button>`;
     h+=` <button class="pill" data-a="reload" title="重新讀取">⟳</button> <button class="pill" data-a="pick">📁 重新選擇資料夾</button>`}
   $('#hdr').innerHTML=h}
@@ -313,7 +317,7 @@ function docHtml(d,r){
   ${(r.steps||[]).map((s,i)=>stepHtml(d.id,s,i)).join('')||'<div class="empty">還沒有步驟</div>'}`}
 function stepHtml(docId,s,i){
   return `<div class="step"><div class="no">${i+1}</div><div class="ph">${(s.photos||[]).length?s.photos.map((p,j)=>picHtml(docId,p,'',`data-a="lb" data-s="${i}" data-p="${j}"`)).join(''):'<div class="noimg">（無照片）</div>'}</div>
-  <div class="tx">${esc(s.text)}${s.spec?`<div class="spec">📏 ${esc(s.spec)}</div>`:''}${s.warn?`<div class="warn">⚠ ${esc(s.warn)}</div>`:''}${s.tool?`<div class="tool">🔧 ${esc(s.tool)}</div>`:''}</div></div>`}
+  <div class="tx">${esc(s.text)}${s.spec?`<div class="spec">📏 ${esc(s.spec)}</div>`:''}${s.warn?`<div class="warn">⚠ ${esc(s.warn)}</div>`:''}${s.tool?`<div class="tool">🔧 ${esc(s.tool)}</div>`:''}${S.admin&&s.photoNeed?`<div class="need">📷 待補照片：${esc(s.photoNeed)}</div>`:''}</div></div>`}
 
 /* ---------- step mode ---------- */
 const SM={i:0,p:0};
@@ -395,14 +399,14 @@ function diffHtml(a,b){ // a=old effective (may be null), b=new
   for(let i=0;i<n;i++){const x=a.steps[i],y=b.steps[i];
     if(!x){o.push(`<div><b>步驟 ${i+1}</b>：<span class="add">新增「${esc(y.text)}」</span></div>`);continue}
     if(!y){o.push(`<div><b>步驟 ${i+1}</b>：<span class="del">刪除「${esc(x.text)}」</span></div>`);continue}
-    for(const [k,l] of [['text','說明'],['spec','規格'],['warn','注意事項'],['tool','工具']])if((x[k]||'')!==(y[k]||''))o.push(`<div><b>步驟 ${i+1} ${l}</b>：<span class="del">${esc(x[k]||'（空）')}</span> → <span class="add">${esc(y[k]||'（空）')}</span></div>`);
+    for(const [k,l] of [['text','說明'],['spec','規格'],['warn','注意事項'],['tool','工具'],['photoNeed','需補照片']])if((x[k]||'')!==(y[k]||''))o.push(`<div><b>步驟 ${i+1} ${l}</b>：<span class="del">${esc(x[k]||'（空）')}</span> → <span class="add">${esc(y[k]||'（空）')}</span></div>`);
     const px=JSON.stringify((x.photos||[]).map(p=>[p.img,p.marks])),py=JSON.stringify((y.photos||[]).map(p=>[p.img,p.marks]));
     if(px!==py){const dx=(y.photos||[]).length-(x.photos||[]).length;o.push(`<div><b>步驟 ${i+1} 照片</b>：<span class="add">${dx>0?'新增 '+dx+' 張':dx<0?'減少 '+(-dx)+' 張':'更換照片或標註'}</span></div>`)}}
   return o.length?o.join(''):'<p class="hint">內容沒有差異。</p>'}
 function approveView(){
   const pend=Object.values(S.docs).filter(d=>working(d)?.status==='pending');
   const all=Object.values(S.docs).flatMap(d=>revs(d).filter(r=>r.status!=='void')).sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||'')).slice(0,30);
-  return `<main style="max-width:1150px;margin:0 auto"><div class="card"><h2>✅ 待核准（${pend.length}）</h2>
+  return `<main style="max-width:1150px;margin:0 auto">${inboxHtml()}<div class="card"><h2>✅ 待核准（${pend.length}）</h2>
   ${pend.length?pend.map(d=>{const r=working(d),e=effective(d);return `<div class="card" style="background:#fafbfd"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>${esc(r.no||'（新）')} ${esc(r.title)}</b>　${esc(r.family)}／${esc(r.proc)} ${procName(r.proc)}　${revTxt(r.rev)}${e?'（修訂）':'（新制定）'}<div class="hint">作成 ${esc(r.author)}・送出 ${esc((r.submittedAt||'').slice(0,10))}・修訂原因：${esc(r.reason||'')}${r.source?'・來源：'+esc(r.source):''}</div></div>
   <div><button class="btn o" data-a="doc" data-id="${esc(d.id)}">審閱全文</button> <button class="btn g" data-a="approve" data-id="${esc(d.id)}" ${canWrite()?'':'disabled'}>核准發佈</button> <button class="btn r" data-a="reject" data-id="${esc(d.id)}" ${canWrite()?'':'disabled'}>退回</button></div></div>
   <div style="margin-top:8px;font-size:14px;line-height:1.8"><b>${e?revTxt(e.rev)+' → '+revTxt(r.rev)+' 差異':'內容'}</b>${diffHtml(e,r)}</div></div>`}).join(''):'<p class="hint">沒有待核准的 SOP。</p>'}</div>
@@ -425,7 +429,7 @@ function editView(){const r=S.ed;const fams=families();const ms=modelsOf(r.famil
   <div class="g2"><div><label>作成</label><input data-k="author" value="${esc(r.author)}"></div><div><label>來源（IBIS 文件編號／頁次、參考工單）</label><input data-k="source" value="${esc(r.source)}"></div></div>
   <label>修訂原因</label><input data-k="reason" value="${esc(r.reason)}"></div>
   ${r.steps.map((s,i)=>`<div class="card es"><div class="n2">${i+1}<div style="display:flex;flex-direction:column;gap:3px;margin-top:6px"><button class="btn s o" data-a="sup" data-i="${i}" ${i?'':'disabled'} title="上移">▲</button><button class="btn s o" data-a="sdn" data-i="${i}" ${i<r.steps.length-1?'':'disabled'} title="下移">▼</button><button class="btn s r" data-a="sdel" data-i="${i}" title="刪除步驟">✕</button></div></div>
-   <div><label>重點說明</label><textarea data-s="${i}" data-f="text" rows="3">${esc(s.text)}</textarea><label>📏 規格／判定基準</label><input data-s="${i}" data-f="spec" value="${esc(s.spec)}"><label>⚠ 注意事項（安全）</label><input data-s="${i}" data-f="warn" value="${esc(s.warn)}"><label>🔧 本步驟工具／料件</label><input data-s="${i}" data-f="tool" value="${esc(s.tool)}"></div>
+   <div><label>重點說明</label><textarea data-s="${i}" data-f="text" rows="3">${esc(s.text)}</textarea><label>📏 規格／判定基準</label><input data-s="${i}" data-f="spec" value="${esc(s.spec)}"><label>⚠ 注意事項（安全）</label><input data-s="${i}" data-f="warn" value="${esc(s.warn)}"><label>🔧 本步驟工具／料件</label><input data-s="${i}" data-f="tool" value="${esc(s.tool)}"><label>📷 需補照片（寫要拍什麼；補好照片後清空）</label><input data-s="${i}" data-f="photoNeed" value="${esc(s.photoNeed)}"></div>
    <div><label>照片（點照片可標註框／箭頭）</label><div class="phs">${(s.photos||[]).map((p,j)=>`<div class="phbox">${picHtml(r.docId,p,'sm',`data-a="ann" data-i="${i}" data-j="${j}" title="標註"`)}<div class="row"><button class="btn s o" data-a="pl" data-i="${i}" data-j="${j}" ${j?'':'disabled'}>◀</button><button class="btn s o" data-a="pr" data-i="${i}" data-j="${j}" ${j<s.photos.length-1?'':'disabled'}>▶</button><button class="btn s o" data-a="ann" data-i="${i}" data-j="${j}">標註${(p.marks||[]).length?'（'+p.marks.length+'）':''}</button><button class="btn s r" data-a="pdel" data-i="${i}" data-j="${j}">✕</button></div></div>`).join('')}</div>
    <button class="btn s" data-a="padd" data-i="${i}" style="margin-top:6px">＋ 加照片</button></div></div>`).join('')}
   <div style="margin-bottom:40px"><button class="btn" data-a="sadd">＋ 新增步驟</button></div></main>`}
@@ -475,6 +479,82 @@ async function saveCodes(){const codes={};for(const el of document.querySelector
   const vals=Object.values(codes);if(new Set(vals).size!==vals.length){alert('機種代碼不能重複');return}
   await guard(async()=>{await ensureWrite();const st=await readJSON(S.root,'settings.json','sop-settings');if(st.state==='bad')throw new Error('settings.json 讀不到');const set=st.state==='ok'?Object.assign(DEF_SET(),st.data):DEF_SET();set.codes=codes;set.updatedAt=nowIso();await writeJSON(S.root,'settings.json',set);S.set=set;S.setState='ok';toast('已儲存')})}
 
+/* ---------- inbox (digital-employee drafts) ---------- */
+const PHOTO_RE=/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(jpe?g|png)$/i;
+const str=(v,n)=>String(v??'').slice(0,n||2000);
+async function scanInbox(root){
+  const out=[];let ib;
+  try{ib=await subdir(root,'inbox',false)}catch(e){return[{name:'inbox',state:'bad',err:e.message}]}
+  if(!ib)return out;
+  for await(const [name,h] of ib.entries()){
+    if(h.kind!=='directory'||name.startsWith('_'))continue;
+    const it={name,h,state:'ok',err:''};
+    const done=await readJSON(h,'_imported.json');
+    if(done.state==='ok'){it.state='done';it.done=done.data;out.push(it);continue}
+    const dr=await readJSON(h,'draft.json','sop-draft');
+    if(dr.state!=='ok'){it.state='bad';it.err=dr.state==='missing'?'沒有 draft.json':dr.err;out.push(it);continue}
+    const files=new Set();for await(const [fn,fh] of h.entries())if(fh.kind==='file')files.add(fn);
+    const v=checkDraft(dr.data,files);if(v){it.state='bad';it.err=v}else it.d=dr.data;
+    out.push(it)}
+  return out.sort((a,b)=>a.name.localeCompare(b.name))}
+function checkDraft(d,files){
+  if(!str(d.title,200).trim())return '沒有標題（title）';
+  if(!str(d.family,60).trim())return '沒有機種（family）';
+  if(!PROCS.some(p=>p[0]===String(d.proc)))return '製程碼（proc）要是 10／20／30／40／50';
+  if(d.target!==undefined&&d.target!==''){const t=String(d.target);const doc=Object.values(S.docs).find(x=>x.id===t||effective(x)?.no===t);
+    if(!doc)return '改版對象（target）找不到：'+t;if(!effective(doc))return '改版對象還沒有生效版本：'+t;if(working(doc))return '改版對象已有草稿或待核准版本：'+t}
+  if(!Array.isArray(d.steps)||!d.steps.length)return '沒有步驟（steps）';
+  if(d.steps.length>500)return '步驟超過 500 步';
+  for(const [i,s] of d.steps.entries()){
+    if(!s||typeof s!=='object')return '步驟 '+(i+1)+' 格式錯誤';
+    if(!str(s.text).trim())return '步驟 '+(i+1)+' 沒有說明（text）';
+    const ph=s.photos||[];if(!Array.isArray(ph)||ph.length>10)return '步驟 '+(i+1)+' 照片清單錯誤（最多 10 張）';
+    for(const p of ph){const f=typeof p==='string'?p:p&&p.file;if(!PHOTO_RE.test(String(f||'')))return '步驟 '+(i+1)+' 照片檔名不合規則：'+str(f,60);if(!files.has(f))return '步驟 '+(i+1)+' 找不到照片檔：'+f}}
+  return ''}
+function inboxNew(){return (S.inbox||[]).filter(x=>x.state==='ok').length}
+function inboxHtml(){const L=S.inbox||[];if(S.ro)return '';
+  const st={ok:['pending','可匯入'],bad:['bad','格式錯誤'],done:['done','已匯入']};
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="font-size:18px;margin:0">📥 數位員工草稿（70_SOP\\inbox）</h2><button class="btn o s" data-a="impscan">⟳ 重新掃描</button></div>
+  ${L.length?`<table style="margin-top:8px"><tr><th>草稿資料夾</th><th>內容</th><th>狀態</th><th></th></tr>${L.map(x=>{const d=x.d;return `<tr><td>${esc(x.name)}</td><td>${d?`${esc(str(d.family,60))}／${esc(String(d.proc))} ${esc(procName(String(d.proc)))}　<b>${esc(str(d.title,200))}</b>　${d.steps.length} 步${d.target?'　改版 '+esc(str(d.target,60)):''}${d.source?'<div class="hint">來源：'+esc(str(d.source,300))+'</div>':''}`:x.state==='done'?`<span class="hint">已匯入 ${esc(x.done&&x.done.no||'')} ${esc(x.done&&x.done.at?String(x.done.at).slice(0,16).replace('T',' '):'')}</span>`:`<span class="hint" style="color:#991b1b">${esc(x.err)}</span>`}</td><td><span class="st ${st[x.state][0]}">${st[x.state][1]}</span></td><td>${x.state==='ok'?`<button class="btn s g" data-a="imp" data-n="${esc(x.name)}" ${canWrite()?'':'disabled'}>匯入成待核准</button>`:''}</td></tr>`}).join('')}</table>`:'<p class="hint">inbox 目前沒有草稿。</p>'}</div>`}
+function fileToPhoto(f,marks){return resizeImage(f).then(p=>{const k=p.w;const kh=p.h;
+  p.marks=(Array.isArray(marks)?marks:[]).slice(0,20).map(m=>m&&m.t==='rect'?{t:'rect',x:Math.round((+m.x||0)*k),y:Math.round((+m.y||0)*kh),w:Math.round((+m.w||0)*k),h:Math.round((+m.h||0)*kh)}:{t:'arrow',x1:Math.round((+m.x1||0)*k),y1:Math.round((+m.y1||0)*kh),x2:Math.round((+m.x2||0)*k),y2:Math.round((+m.y2||0)*kh)});return p})}
+async function importDraft(name){const it=(S.inbox||[]).find(x=>x.name===name&&x.state==='ok');if(!it)return;const d=it.d;
+  const ok=await dialog(`<h3>匯入草稿</h3><p><b>${esc(str(d.title,200))}</b>（${d.steps.length} 步）會建立成「待核准」，你在待核准清單審閱後再核准或退回。</p><p class="hint">草稿資料夾會加上「已匯入」標記，不會刪除。</p>`,()=>true,'匯入');
+  if(!ok)return;
+  await guard(async()=>{await ensureWrite();
+    const again=await readJSON(it.h,'_imported.json');if(again.state!=='missing')throw new Error('這份草稿已經匯入過');
+    const v=checkDraft(d,new Set(await (async()=>{const a=[];for await(const [fn,fh] of it.h.entries())if(fh.kind==='file')a.push(fn);return a})()));if(v)throw new Error(v);
+    let doc=null,rev=1,no='',id='d'+uid();
+    if(d.target){const t=String(d.target);doc=Object.values(S.docs).find(x=>x.id===t||effective(x)?.no===t);id=doc.id;rev=Math.max(...Object.keys(doc.revs).map(Number))+1;no=effective(doc).no}
+    const dd=await docDir(id,true);const imgd=await subdir(dd,'img',true);
+    const steps=[];
+    for(const s of d.steps){const photos=[];
+      for(const p of (s.photos||[])){const fn=typeof p==='string'?p:p.file;const f=await(await it.h.getFileHandle(fn)).getFile();const ph=await fileToPhoto(f,typeof p==='string'?[]:p.marks);
+        await writeFile(imgd,ph.img,ph._data);IMG[id+'/'+ph.img]=ph._blob;delete ph._data;delete ph._blob;photos.push(ph)}
+      steps.push({id:uid(),text:str(s.text),spec:str(s.spec),warn:str(s.warn),tool:str(s.tool),photoNeed:str(s.photoNeed),photos})}
+    const base=doc?effective(doc):null;
+    const r={app:'sop-doc',v:1,docId:id,rev,no,status:'pending',title:str(d.title,200).trim(),family:base?base.family:str(d.family,60).trim(),proc:base?base.proc:String(d.proc),
+      models:Array.isArray(d.models)?d.models.map(m=>str(m,60).trim()).filter(Boolean).slice(0,50):[],ppe:str(d.ppe),tools:str(d.tools),parts:str(d.parts),
+      steps,author:str(d.author||'數位員工（Claude）',60),source:str(d.source,500),reason:str(d.reason||(doc?'改版':'新制定'),300),createdAt:nowIso(),submittedAt:nowIso(),draftFrom:it.name};
+    await saveRev(r);
+    await writeJSON(it.h,'_imported.json',{app:'sop-draft-imported',docId:id,rev,no,at:nowIso()});
+    it.state='done';it.done={no,at:nowIso()};toast('已匯入成待核准');S.view='approve';render()})}
+
+/* ---------- photo needs ---------- */
+function needRows(){const rows=[];
+  for(const d of visibleDocs()){const r=cur(d);(r.steps||[]).forEach((s,i)=>{if(s.photoNeed&&String(s.photoNeed).trim())rows.push({d,r,i,s})})}
+  return rows.sort((a,b)=>(a.r.family+a.r.proc+(a.r.no||'~')+a.r.title).localeCompare(b.r.family+b.r.proc+(b.r.no||'~')+b.r.title)||a.i-b.i)}
+function needCount(){return needRows().length}
+function needsView(){const L=needRows();
+  return `<main style="max-width:1200px;margin:0 auto"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">📷 照片需求（${L.length}）</h2><button class="btn o" data-a="needcsv" ${L.length?'':'disabled'}>⬇ 匯出 CSV</button></div>
+  <p class="hint">各 SOP 步驟標了「需補照片」的項目。補好照片後，在編輯畫面清空該欄就會從清單消失。</p>
+  ${L.length?`<table><tr><th>機種／製程</th><th>文件</th><th>步驟</th><th>步驟說明</th><th>要拍什麼</th><th>現有照片</th></tr>${L.map(x=>`<tr data-a="doc" data-id="${esc(x.d.id)}" style="cursor:pointer"><td>${esc(x.r.family)}／${esc(x.r.proc)} ${esc(procName(x.r.proc))}</td><td>${esc(x.r.no||'（未編號）')} ${esc(x.r.title)} <span class="st ${esc(x.r.status)}">${esc(STLBL[x.r.status]||x.r.status)}</span></td><td>${x.i+1}</td><td>${esc(String(x.s.text).slice(0,60))}</td><td><b>${esc(x.s.photoNeed)}</b></td><td>${(x.s.photos||[]).length}</td></tr>`).join('')}</table>`:'<p class="hint">目前沒有待補照片。</p>'}</div></main>`}
+function csvCell(v){if(typeof v==='number')return String(v);let t=String(v??'');if(/^[=+\-@\t\r]/.test(t))t="'"+t;return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t}
+function needsCsv(){const L=needRows();const rows=[['機種','製程','文件編號','名稱','狀態','步驟','步驟說明','要拍什麼','現有照片']];
+  for(const x of L)rows.push([x.r.family,x.r.proc+' '+procName(x.r.proc),x.r.no||'',x.r.title,STLBL[x.r.status]||x.r.status,x.i+1,x.s.text,x.s.photoNeed,(x.s.photos||[]).length]);
+  const blob=new Blob(['﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='SOP照片需求_'+today()+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a;
@@ -505,6 +585,9 @@ document.addEventListener('click',async e=>{
     case 'approve':return approve(t.dataset.id);
     case 'reject':return reject(t.dataset.id);
     case 'savecodes':return saveCodes();
+    case 'imp':return importDraft(t.dataset.n);
+    case 'impscan':return loadAll();
+    case 'needcsv':return needsCsv();
     case 'edsave':return edSave();
     case 'edcancel':if(S.edDirty&&!confirm('編輯內容還沒儲存，確定離開？'))return;S.ed=null;S.view='browse';return loadAll();
     case 'sadd':S.ed.steps.push({id:uid(),text:'',spec:'',warn:'',tool:'',photos:[]});edMark();render();setTimeout(()=>{const el=document.querySelectorAll('.es');el[el.length-1]?.scrollIntoView({block:'center'});el[el.length-1]?.querySelector('textarea')?.focus()},0);return;
