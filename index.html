@@ -116,7 +116,7 @@ table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}th,td{b
 .exbody{flex:1;display:flex;gap:8px;min-height:0}.exdraw{flex:1.3;background:#fff;border:1px solid #d5dbe3;border-radius:8px;overflow:hidden;position:relative;cursor:grab;touch-action:none;min-height:420px}
 .exin{position:absolute;left:0;top:0;transform-origin:0 0}.exin img{display:block;user-select:none}.exin svg{position:absolute;left:0;top:0}
 .exb{fill:transparent;stroke:transparent;stroke-width:6;cursor:pointer}.exb:hover{stroke:#2563eb;fill:#2563eb22}.exb.hit{stroke:#e11d48;fill:#e11d4826;stroke-width:9}.exb.spare{stroke:#16a34a;fill:#16a34a22;stroke-width:8}.exb.kit{stroke:#7c3aed;fill:#7c3aed22;stroke-width:8}
-.exb.dim{opacity:.25}.expop{position:absolute;z-index:4;background:#fff;border:2px solid #e11d48;border-radius:8px;box-shadow:0 4px 14px #0003;padding:6px 10px;font-size:13px;max-width:300px;line-height:1.5;cursor:default}
+.exb.dim{opacity:.25}.exb.nt{stroke:#db2777;stroke-width:5;stroke-dasharray:8 5}.exnote textarea{width:100%;font-size:13px;margin-top:4px;border:1px solid #f9a8d4;border-radius:6px;padding:4px 6px;background:#fdf2f8}.expop .exnote textarea{min-width:240px}.expop{position:absolute;z-index:4;background:#fff;border:2px solid #e11d48;border-radius:8px;box-shadow:0 4px 14px #0003;padding:6px 10px;font-size:13px;max-width:300px;line-height:1.5;cursor:default}
 .expop .exph{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #eef1f5;margin-bottom:3px}.expop .exph b{color:#e11d48;font-size:15px}.expop .x{cursor:pointer;color:#6b7a8c}
 .expop .zh{color:#123a63;font-weight:700}.expop .en{color:#6b7a8c;font-size:12px}.expop .expr+.expr{border-top:1px dashed #d5dbe3;margin-top:4px;padding-top:4px}.expop .nofit{opacity:.55}
 .exb.blink{animation:exbl .9s 2}@keyframes exbl{50%{stroke-width:22}}
@@ -141,7 +141,7 @@ tr.hl td{background:#fef9c3}
 <div id="app"></div>
 <script>
 'use strict';
-const APPVER='v0.4.1';
+const APPVER='v0.4.2';
 document.getElementById('ver').textContent=APPVER;
 const PROCS=[['10','拆解檢查'],['20','噴砂清洗'],['30','檢整組裝'],['40','噴漆塗層'],['50','性能測試']];
 const DEF_FAMILIES=["R5","Mink","COBRA","Seco","Dolphin","Panda","Puma","Samos","Fossa","Huckepack","其他品牌"];
@@ -186,7 +186,7 @@ async function subdir(dir,name,create){try{return await dir.getDirectoryHandle(n
 const S={root:null,rootName:'',ro:false,admin:false,perm:'',loading:false,err:'',
   set:null,setState:'',setErr:'',shared:null,sharedSrc:'',relay:null,
   docs:{},bad:[],view:'browse',fam:'',proc:'',doc:'',rev:0,model:'',q:'',open:{},ed:null,edDirty:false,
-  specs:{},spFam:'',spQ:'',spModel:'',spRev:0,spHl:'',spEd:null,spDirty:false,exps:{},exFam:'',exBook:'',exGrp:'',exRev:0,exQ:'',exF:'',exSel:'',exEd:null,exDirty:false,exCenter:false,exModel:'',exPop:'',notes:(()=>{try{return JSON.parse(sessionStorage.getItem('sop_notes')||'{}')}catch(e){return{}}})()};
+  specs:{},spFam:'',spQ:'',spModel:'',spRev:0,spHl:'',spEd:null,spDirty:false,exps:{},exFam:'',exBook:'',exGrp:'',exRev:0,exQ:'',exF:'',exSel:'',exEd:null,exDirty:false,exCenter:false,exModel:'',exPop:'',exRotTmp:{},notes:(()=>{try{return JSON.parse(sessionStorage.getItem('sop_notes')||'{}')}catch(e){return{}}})()};
 const DEF_SET=()=>({app:'sop-settings',v:1,codes:{R5:'R5',Mink:'MINK',COBRA:'COBRA','其他品牌':'OTH'},seq:{},updatedAt:''});
 function famCode(f){const c=S.set&&S.set.codes||{};const k=Object.keys(c).find(x=>x.toLowerCase()===String(f).toLowerCase());return k?c[k]:String(f).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8)||'X'}
 function families(){
@@ -896,6 +896,11 @@ function exBooks(fam){fam=String(fam||'').toLowerCase();return Object.values(S.e
   .sort((a,b)=>String(cur(a).model).localeCompare(String(cur(b).model))||String(cur(a).title).localeCompare(String(cur(b).title)))}
 function exCurRev(){const x=S.exps[S.exBook];return x&&(S.exRev&&x.revs[S.exRev]?x.revs[S.exRev]:cur(x))}
 function exGroup(r){const g=(r&&r.groups||[]);return g.find(y=>y.id===S.exGrp)||g[0]||null}
+const EXROTS=[0,90,180,270];
+function exRot(g){const base=EXROTS.includes(+g.rot)?+g.rot:0;return (base+(S.exRotTmp[S.exBook+'/'+g.id]||0))%360}
+function exDim(g){const W=+g.w||1,H=+g.h||1;return exRot(g)%180?[H,W]:[W,H]}
+function exXY(g,b){const W=+g.w||1,H=+g.h||1,x=+b.x||0,y=+b.y||0;switch(exRot(g)){case 90:return [H-y,x];case 180:return [W-x,H-y];case 270:return [y,W-x];default:return [x,y]}}
+function exImgTf(g){const W=+g.w||1,H=+g.h||1;switch(exRot(g)){case 90:return `translate(${H}px,0) rotate(90deg)`;case 180:return `translate(${W}px,${H}px) rotate(180deg)`;case 270:return `translate(0,${W}px) rotate(270deg)`;default:return 'none'}}
 function exSplitM(t){return [...new Set(String(t||'').split(/[,，、;；\n]+/).map(x=>x.trim()).filter(Boolean))].slice(0,50)}
 function exModels(r){return Array.isArray(r.models)&&r.models.length?r.models.map(String):(r.model?[String(r.model)]:[])}
 function exRowFits(w){return !S.exModel||!Array.isArray(w.models)||!w.models.length||w.models.some(m=>m.toLowerCase()===S.exModel.toLowerCase())}
@@ -937,7 +942,8 @@ function exHtml(x,r){const wk=working(x);const old=S.exRev&&r.status==='obsolete
   acts+=`<button class="btn s o" data-a="exhist">修訂紀錄</button>`;
   const nsp=g?(g.rows||[]).filter(w=>exRowFits(w)&&exTags(w).includes('spare')).length:0,nkit=g?(g.rows||[]).filter(w=>exRowFits(w)&&exTags(w).includes('kit')).length:0;
   return `${old?`<div class="bar" style="border-radius:8px">這是已廢止的舊版（${revTxt(r.rev)}），不是目前的生效版本。<button class="btn s o" data-a="excur">回到目前版本</button></div>`:''}
-  ${r.status==='draft'&&r.rejectNote?`<div class="bar err" style="border-radius:8px">退回原因：${esc(r.rejectNote)}</div>`:''}
+  ${r.status==='draft'&&r.rejectNote?`<div class="bar err" style="border-radius:8px">退回原因：${esc(r.rejectNote)}${(r.rowNotes||[]).length?`　＋ 逐項意見 ${r.rowNotes.length} 條（零件表和圖上標 💬）`:''}${S.admin?` <button class="btn s o" data-a="excopynotes">📋 複製意見（貼給數位員工）</button>`:''}</div>${S.admin&&(r.rowNotes||[]).length?`<div class="card" style="margin:0;padding:6px 12px;font-size:14px;line-height:1.7;max-height:140px;overflow:auto">${r.rowNotes.map(n=>`<div><a class="sref" data-a="exnotego" data-g="${esc(n.gid)}" data-p="${esc(n.pos)}">${esc(n.code)} 編號 ${esc(n.pos)}</a>（${esc(n.text)}）：${esc(n.note)}</div>`).join('')}</div>`:''}`:''}
+  ${exCanNote(r)?`<div class="bar" style="border-radius:8px;background:#fdf2f8;color:#831843;border-color:#f9a8d4">💬 審閱時點圖上編號或零件列，在小框／零件列下面寫修改意見，按「退回」會一起存（已寫 <b id="exncount">${exNotesList(r).length}</b> 條）。小地方退回後可以自己編輯；大改交給數位員工重做。</div>`:''}
   <div class="card" style="margin:0;padding:8px 12px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
    <b style="font-size:16px">${esc(r.family)} ${esc(r.model||'')}${g&&(r.groups||[]).length>1?'・'+esc(g.name||g.code):''}</b>
    ${exModels(r).length>1?`<label style="display:inline;margin:0;color:#1d2733">型號 <select id="exmsel" style="width:auto;padding:3px 6px"><option value="">全部（${exModels(r).length} 個）</option>${exModels(r).map(m=>`<option ${S.exModel.toLowerCase()===m.toLowerCase()?'selected':''}>${esc(m)}</option>`).join('')}</select></label>`:''}
@@ -950,28 +956,29 @@ function exHtml(x,r){const wk=working(x);const old=S.exRev&&r.status==='obsolete
    ${acts}</div>
    ${exModels(r).length>1?`<div class="hint" style="margin-top:2px">適用型號：${exModels(r).map(esc).join('、')}${S.exModel?'　<b style="color:#c2410c">目前只顯示 '+esc(S.exModel)+' 適用的零件</b>':''}</div>`:''}
    ${r.source?`<div class="hint" style="margin-top:2px">來源：${esc(r.source)}${r.kits&&r.kits.length?'・大修包：'+r.kits.map(k=>esc(k.name)+(k.no?' '+esc(k.no):'')).join('、'):''}</div>`:''}</div>
-  ${g?`<div class="exbody"><div class="exdraw" id="exdraw" data-id="${esc(x.id)}">${g.img?`<div class="exin" id="exin" style="width:${+g.w||1}px;height:${+g.h||1}px"><img data-ex="${esc(x.id)}" data-f="${esc(g.img)}" alt="" draggable="false" width="${+g.w||1}" height="${+g.h||1}"><svg id="exsvg" viewBox="0 0 ${+g.w||1} ${+g.h||1}" width="${+g.w||1}" height="${+g.h||1}">${exBalloons(g)}</svg></div>`:'<div class="empty">這個圖組還沒有圖</div>'}
-    <div class="expop" id="expop" style="display:none"></div><div class="exzoom"><button data-a="exz" data-v="in" title="放大">＋</button><button data-a="exz" data-v="out" title="縮小">－</button><button data-a="exz" data-v="fit" title="整張">⤢</button></div><div class="exhint">滾輪縮放・拖曳移動・點編號找零件</div></div>
+  ${g?`<div class="exbody"><div class="exdraw" id="exdraw" data-id="${esc(x.id)}">${g.img?`<div class="exin" id="exin" style="width:${exDim(g)[0]}px;height:${exDim(g)[1]}px"><img data-ex="${esc(x.id)}" data-f="${esc(g.img)}" alt="" draggable="false" width="${+g.w||1}" height="${+g.h||1}" style="position:absolute;left:0;top:0;transform-origin:0 0;transform:${exImgTf(g)}"><svg id="exsvg" viewBox="0 0 ${exDim(g)[0]} ${exDim(g)[1]}" width="${exDim(g)[0]}" height="${exDim(g)[1]}">${exBalloons(g)}</svg></div>`:'<div class="empty">這個圖組還沒有圖</div>'}
+    <div class="expop" id="expop" style="display:none"></div><div class="exzoom"><button data-a="exrot" title="旋轉 90°（只改這次看的方向）">↻</button><button data-a="exz" data-v="in" title="放大">＋</button><button data-a="exz" data-v="out" title="縮小">－</button><button data-a="exz" data-v="fit" title="整張">⤢</button></div><div class="exhint">滾輪縮放・拖曳移動・點編號找零件</div></div>
     <div class="exlist" id="exlist">${exListHtml(g)}</div></div>`:'<div class="card"><p class="hint">這份還沒有圖組。</p></div>'}`}
 function exBalloons(g){const sel=S.exSel?String(S.exSel):'';const shown=new Set(exRowsShown(g).map(w=>String(w.pos)));const filt=!!(S.exQ.trim()||S.exF);
   const tagOf=p=>{const w=(g.rows||[]).find(w=>String(w.pos)===p);return w?exTags(w):[]};const R=Math.max(14,Math.round(Math.max(+g.w||0,+g.h||0)/90));
   const fit=new Set((g.rows||[]).filter(exRowFits).map(w=>String(w.pos)));const has=new Set((g.rows||[]).map(w=>String(w.pos)));
   return (g.balloons||[]).map(b=>{const p=String(b.n);let c='';if(p===sel)c='hit';else if(filt&&shown.has(p))c=S.exF==='kit'?'kit':S.exF==='spare'?'spare':'hit';else if(S.exModel&&has.has(p)&&!fit.has(p))c='dim';
-    return `<circle class="exb ${c}" data-a="exb" data-n="${esc(p)}" cx="${+b.x||0}" cy="${+b.y||0}" r="${R}"/>`}).join('')}
+    const [cx,cy]=exXY(g,b);return `<circle class="exb ${c}${S.admin&&exNoteFor(g,p)?' nt':''}" data-a="exb" data-n="${esc(p)}" cx="${cx}" cy="${cy}" r="${R}"/>`}).join('')}
 function exListHtml(g){const L=exRowsShown(g);const sel=S.exSel?String(S.exSel):'';const noB=new Set((g.rows||[]).map(w=>String(w.pos)).filter(p=>!(g.balloons||[]).some(b=>String(b.n)===p)));
-  return `<table><thead><tr><th style="width:44px">Pos</th><th>名稱</th><th style="width:44px">數量</th><th style="width:104px">料號</th></tr></thead><tbody>${L.map(w=>`<tr id="exr-${esc(w.pos)}" class="${String(w.pos)===sel?'hit':''}" data-a="exr" data-p="${esc(w.pos)}"><td>${esc(w.pos)}${noB.has(String(w.pos))?'<div class="hint" title="圖上沒有這個編號的位置">—</div>':''}</td><td><span class="zh">${esc(w.zh||w.en)}</span>${exTags(w).map(t=>`<span class="tag ${EXP_TAG[t][1]}">${EXP_TAG[t][0]}</span>`).join('')}${w.zh&&w.en?`<div class="en">${esc(w.en)}</div>`:''}${Array.isArray(w.models)&&w.models.length?`<div class="hint" style="color:#0369a1">限 ${w.models.map(esc).join('、')}</div>`:''}${w.note?`<div class="hint">${esc(w.note)}</div>`:''}</td><td>${esc(w.qty)}</td><td style="font-family:monospace">${esc(w.pn)}</td></tr>`).join('')||`<tr><td colspan="4" class="hint">沒有符合的零件</td></tr>`}</tbody></table>
+  return `<table><thead><tr><th style="width:44px">Pos</th><th>名稱</th><th style="width:44px">數量</th><th style="width:104px">料號</th></tr></thead><tbody>${L.map(w=>`<tr id="exr-${esc(w.pos)}" class="${String(w.pos)===sel?'hit':''}" data-a="exr" data-p="${esc(w.pos)}"><td>${esc(w.pos)}${noB.has(String(w.pos))?'<div class="hint" title="圖上沒有這個編號的位置">—</div>':''}</td><td>${S.admin&&exNoteFor(g,w.pos)?'<span title="有修改意見">💬 </span>':''}<span class="zh">${esc(w.zh||w.en)}</span>${exTags(w).map(t=>`<span class="tag ${EXP_TAG[t][1]}">${EXP_TAG[t][0]}</span>`).join('')}${w.zh&&w.en?`<div class="en">${esc(w.en)}</div>`:''}${Array.isArray(w.models)&&w.models.length?`<div class="hint" style="color:#0369a1">限 ${w.models.map(esc).join('、')}</div>`:''}${w.note?`<div class="hint">${esc(w.note)}</div>`:''}${String(w.pos)===sel&&L.filter(y=>String(y.pos)===sel)[0]===w?exNoteBox(g,w.pos):''}</td><td>${esc(w.qty)}</td><td style="font-family:monospace">${esc(w.pn)}</td></tr>`).join('')||`<tr><td colspan="4" class="hint">沒有符合的零件</td></tr>`}</tbody></table>
   <div class="hint" style="padding:6px">${(g.rows||[]).length} 項${L.length!==(g.rows||[]).length?'，顯示 '+L.length+' 項':''}。SOP 步驟寫 <b>{零件:${esc(g.code)}-編號}</b> 會帶出這裡的零件。</div>`}
 /* 縮放與移動 */
 const EXV={};
 function exApply(){const dr=$('#exdraw'),inn=$('#exin');if(!dr||!inn)return;const k=S.exBook+'/'+S.exGrp;let v=EXV[k];
   if(!v){const W=inn.offsetWidth,H=inn.offsetHeight,cw=dr.clientWidth,ch=dr.clientHeight;const z=Math.min(cw/W,ch/H)||0.3;v=EXV[k]={z,x:(cw-W*z)/2,y:(ch-H*z)/2}}
   inn.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.z})`;exPopPos()}
-function exPopHtml(g,p){const all=(g.rows||[]).filter(w=>String(w.pos)===String(p));
+function exPopHtml(g,p){return exPopHtml0(g,p)+exNoteBox(g,p)}
+function exPopHtml0(g,p){const all=(g.rows||[]).filter(w=>String(w.pos)===String(p));
   if(!all.length)return `<div class="exph"><b>${esc(p)}</b><span class="x" data-a="expopx">✕</span></div><div class="hint">零件表沒有這個編號</div>`;
   return `<div class="exph"><b>${esc(p)}</b><span class="x" data-a="expopx">✕</span></div>`+all.map(w=>`<div class="expr ${exRowFits(w)?'':'nofit'}"><div class="zh">${esc(w.zh||w.en)}${exTags(w).map(t=>`<span class="tag ${EXP_TAG[t][1]}">${EXP_TAG[t][0]}</span>`).join('')}</div>${w.zh&&w.en?`<div class="en">${esc(w.en)}</div>`:''}<div>料號 <b style="font-family:monospace">${esc(w.pn||'—')}</b>　數量 ${esc(w.qty||'—')}</div>${Array.isArray(w.models)&&w.models.length?`<div class="hint" style="color:#0369a1">限 ${w.models.map(esc).join('、')}${exRowFits(w)?'':'（不適用目前型號）'}</div>`:''}${w.note?`<div class="hint">${esc(w.note)}</div>`:''}</div>`).join('')}
 function exPopPos(){const pop=$('#expop');if(!pop)return;const r=exCurRev(),g=exGroup(r);const v=EXV[S.exBook+'/'+S.exGrp];const dr=$('#exdraw');
-  if(!g||!v||!dr||!S.exPop){pop.style.display='none';return}const b=(g.balloons||[]).find(b=>String(b.n)===String(S.exPop)&&(!S.exPopXY||(b.x===S.exPopXY[0]&&b.y===S.exPopXY[1])))||(g.balloons||[]).find(b=>String(b.n)===String(S.exPop));
-  if(!b){pop.style.display='none';return}if(!pop.innerHTML)pop.innerHTML=exPopHtml(g,S.exPop);pop.style.display='block';const R=Math.max(14,Math.round(Math.max(+g.w||0,+g.h||0)/90))*v.z;
+  if(!g||!v||!dr||!S.exPop){pop.style.display='none';return}const b0=(g.balloons||[]).find(b=>String(b.n)===String(S.exPop)&&(!S.exPopXY||(exXY(g,b)[0]===S.exPopXY[0]&&exXY(g,b)[1]===S.exPopXY[1])))||(g.balloons||[]).find(b=>String(b.n)===String(S.exPop));
+  if(!b0){pop.style.display='none';return}const [bx,by]=exXY(g,b0),b={x:bx,y:by};if(!pop.innerHTML)pop.innerHTML=exPopHtml(g,S.exPop);pop.style.display='block';const R=Math.max(14,Math.round(Math.max(+g.w||0,+g.h||0)/90))*v.z;
   let x=b.x*v.z+v.x+R+10,y=b.y*v.z+v.y-20;const W=pop.offsetWidth,H=pop.offsetHeight;if(x+W>dr.clientWidth-6)x=b.x*v.z+v.x-R-10-W;x=Math.max(6,x);y=Math.max(6,Math.min(y,dr.clientHeight-H-6));pop.style.left=x+'px';pop.style.top=y+'px'}
 function exShowPop(p,xy){const r=exCurRev(),g=exGroup(r);const pop=$('#expop');if(!g||!pop)return;S.exPop=String(p);S.exPopXY=xy||null;pop.innerHTML=exPopHtml(g,p);exPopPos()}
 function exHidePop(){S.exPop='';const pop=$('#expop');if(pop)pop.style.display='none'}
@@ -979,7 +986,7 @@ function exZoom(f,cx,cy){const dr=$('#exdraw');if(!dr)return;const k=S.exBook+'/
   if(cx===undefined){cx=dr.clientWidth/2;cy=dr.clientHeight/2}const z=Math.max(0.05,Math.min(4,v.z*f));v.x=cx-(cx-v.x)*z/v.z;v.y=cy-(cy-v.y)*z/v.z;v.z=z;exApply()}
 function exFit(){delete EXV[S.exBook+'/'+S.exGrp];exApply()}
 function exCenterOn(p){const r=exCurRev(),g=exGroup(r);const dr=$('#exdraw');if(!g||!dr)return;const bs=(g.balloons||[]).filter(b=>String(b.n)===String(p));if(!bs.length)return;
-  const k=S.exBook+'/'+S.exGrp;exApply();const v=EXV[k];if(v.z<0.45)v.z=0.6;const b=bs[0];v.x=dr.clientWidth/2-b.x*v.z;v.y=dr.clientHeight/2-b.y*v.z;exApply()}
+  const k=S.exBook+'/'+S.exGrp;exApply();const v=EXV[k];if(v.z<0.45)v.z=0.6;const [bx,by]=exXY(g,bs[0]);v.x=dr.clientWidth/2-bx*v.z;v.y=dr.clientHeight/2-by*v.z;exApply()}
 function exRefresh(){const r=exCurRev(),g=exGroup(r);if(!g)return;const sv=$('#exsvg');if(sv)sv.innerHTML=exBalloons(g);const l=$('#exlist');if(l){l.innerHTML=exListHtml(g)}}
 function exSelect(p,center,pop,xy){const r0=exCurRev(),g0=exGroup(r0);
   if(g0&&!exRowsShown(g0).some(w=>String(w.pos)===String(p))&&(g0.rows||[]).some(w=>String(w.pos)===String(p)&&exRowFits(w))&&(S.exQ||S.exF)){S.exQ='';S.exF='';const q=$('#exq');if(q)q.value='';document.querySelectorAll('[data-a=exf]').forEach(b=>b.classList.replace('on2','o'));toast('已清除搜尋／篩選，顯示編號 '+p)}
@@ -1010,12 +1017,13 @@ function exEditView(){const r=S.exEd;
   <div class="card"><div class="g3"><div><label>名稱</label><input data-xk="title" value="${esc(r.title)}"></div><div><label>名稱上的型號（例：DS 3010 F、RA/RC 0010–0016 C）</label><input data-xk="model" value="${esc(r.model)}"></div><div><label>作成</label><input data-xk="author" value="${esc(r.author)}"></div></div>
   <div><label>適用型號（逗號或頓號分隔；空白＝只有上面那個型號）</label><input data-xk="modelsTxt" list="exmlist" value="${esc((r.models||[]).join('、'))}"><datalist id="exmlist">${modelsOf(r.family).map(m=>`<option>${esc(m)}</option>`).join('')}</datalist><div class="hint">左邊選單會在每個適用型號底下都出現這份；零件只適用部分型號時，在那一列的「限型號」填。</div></div>
   <div class="g2"><div><label>來源（手冊名稱、文件編號、頁次）</label><input data-xk="source" value="${esc(r.source)}"></div><div><label>修訂原因</label><input data-xk="reason" value="${esc(r.reason)}"></div></div>
+  ${(r.rowNotes||[]).length?`<div class="bar err" style="border-radius:8px;margin:6px 0">退回意見 ${r.rowNotes.length} 條：${r.rowNotes.map(n=>esc(n.code)+'-'+esc(n.pos)+' '+esc(n.note)).join('；')}</div>`:''}
   <p class="hint">機種 <b>${esc(r.family)}</b>。零件的中文名稱可以直接改；標籤「備品」「大修包」會出現在「只看常用備品／大修包」。</p></div>
   ${r.groups.map((g,gi)=>`<div class="card"><div class="g3"><div><label>圖組名稱</label><input data-xg="${gi}" data-f="name" value="${esc(g.name)}"></div><div><label>圖組代碼（SOP 引用 {零件:代碼-編號}）</label><input data-xg="${gi}" data-f="code" value="${esc(g.code)}"></div>
-   <div style="display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap"><button class="btn s" data-a="expos" data-g="${gi}" ${g.img?'':'disabled'}>📍 標位置（${(g.balloons||[]).length}）</button><button class="btn s o" data-a="exgup" data-g="${gi}" ${gi?'':'disabled'}>▲</button><button class="btn s o" data-a="exgdn" data-g="${gi}" ${gi<r.groups.length-1?'':'disabled'}>▼</button><button class="btn s r" data-a="exgdel" data-g="${gi}">刪除圖組</button></div></div>
-   <div style="display:flex;gap:12px;margin-top:8px;align-items:flex-start"><div style="width:220px;flex:none">${g.img?`<div class="pic" style="height:auto;aspect-ratio:${+g.w||1}/${+g.h||1};width:220px;background:#fff"><img data-ex="${esc(r.exId)}" data-f="${esc(g.img)}" ${g._blob?`data-blob="${g._blob}"`:''} alt=""></div>`:''}${dzHtml(`data-dz="exg" data-g="${gi}"`,g.img?'換圖：拖曳圖片到這裡':'拖曳爆炸圖圖片到這裡')}</div>
+   <div style="display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap"><button class="btn s" data-a="expos" data-g="${gi}" ${g.img?'':'disabled'}>📍 標位置（${(g.balloons||[]).length}）</button><button class="btn s o" data-a="exgrot" data-g="${gi}" ${g.img?'':'disabled'} title="設定看圖時預設的方向">↻ 轉 90°（目前 ${EXROTS.includes(+g.rot)?+g.rot:0}°）</button><button class="btn s o" data-a="exgup" data-g="${gi}" ${gi?'':'disabled'}>▲</button><button class="btn s o" data-a="exgdn" data-g="${gi}" ${gi<r.groups.length-1?'':'disabled'}>▼</button><button class="btn s r" data-a="exgdel" data-g="${gi}">刪除圖組</button></div></div>
+   <div style="display:flex;gap:12px;margin-top:8px;align-items:flex-start"><div style="width:220px;flex:none">${g.img?`<div class="pic" style="height:220px;width:220px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden"><img data-ex="${esc(r.exId)}" data-f="${esc(g.img)}" ${g._blob?`data-blob="${g._blob}"`:''} alt="" style="max-width:${+g.rot%180?220*(+g.w||1)/(+g.h||1)+'px':'100%'};max-height:${+g.rot%180?'220px':'220px'};transform:rotate(${EXROTS.includes(+g.rot)?+g.rot:0}deg)"></div>`:''}${dzHtml(`data-dz="exg" data-g="${gi}"`,g.img?'換圖：拖曳圖片到這裡':'拖曳爆炸圖圖片到這裡')}</div>
    <div style="flex:1;min-width:0"><table class="sped"><tr><th style="width:56px">Pos</th><th>中文名稱</th><th>英文名稱</th><th style="width:56px">數量</th><th style="width:120px">料號</th><th style="width:120px">標籤</th><th style="width:130px">限型號</th><th>備註</th><th style="width:34px"></th></tr>
-   ${(g.rows||[]).map((w,i)=>`<tr><td><input data-xr="${gi}" data-i="${i}" data-f="pos" value="${esc(w.pos)}"></td><td><input data-xr="${gi}" data-i="${i}" data-f="zh" value="${esc(w.zh)}"></td><td><input data-xr="${gi}" data-i="${i}" data-f="en" value="${esc(w.en)}"></td><td><input data-xr="${gi}" data-i="${i}" data-f="qty" value="${esc(w.qty)}"></td><td><input data-xr="${gi}" data-i="${i}" data-f="pn" value="${esc(w.pn)}"></td>
+   ${(g.rows||[]).map((w,i)=>`<tr><td><input data-xr="${gi}" data-i="${i}" data-f="pos" value="${esc(w.pos)}"></td><td><input data-xr="${gi}" data-i="${i}" data-f="zh" value="${esc(w.zh)}">${(()=>{const n=(r.rowNotes||[]).find(n=>n.gid===g.id&&String(n.pos)===String(w.pos));return n?`<div class="note" style="margin:2px 0 0;font-size:12px">💬 ${esc(n.note)}</div>`:''})()}</td><td><input data-xr="${gi}" data-i="${i}" data-f="en" value="${esc(w.en)}"></td><td><input data-xr="${gi}" data-i="${i}" data-f="qty" value="${esc(w.qty)}"></td><td><input data-xr="${gi}" data-i="${i}" data-f="pn" value="${esc(w.pn)}"></td>
     <td>${Object.keys(EXP_TAG).map(t=>`<label style="display:inline;margin-right:6px;color:#1d2733"><input type="checkbox" style="width:auto" data-xt="${gi}" data-i="${i}" data-t="${t}" ${exTags(w).includes(t)?'checked':''}> ${EXP_TAG[t][0]}</label>`).join('')}</td><td><input data-xr="${gi}" data-i="${i}" data-f="modelsTxt" value="${esc((w.models||[]).join('、'))}" placeholder="全部"></td><td><input data-xr="${gi}" data-i="${i}" data-f="note" value="${esc(w.note)}"></td><td><button class="btn s r" data-a="exrdel" data-g="${gi}" data-i="${i}">✕</button></td></tr>`).join('')}</table>
    <div style="margin-top:6px"><button class="btn s" data-a="exradd" data-g="${gi}">＋ 新增零件</button> <button class="btn s o" data-a="expaste" data-g="${gi}">📋 從 Excel 貼上多列</button></div></div></div></div>`).join('')}
   <div class="card"><button class="btn" data-a="exgadd">＋ 新增圖組</button> <span class="hint">一個型號可以有多個圖組（例：MB 泵、DP 泵）。</span></div><div style="height:40px"></div></main>`}
@@ -1054,7 +1062,7 @@ async function exPosEditor(gi){const g=S.exEd.groups[gi];const url=g._blob||awai
     const x=e.target.dataset.x;if(x==='zi'){zoom=Math.min(2,zoom*1.25);draw()}if(x==='zo'){zoom=Math.max(0.1,zoom/1.25);draw()}
     if(x==='del'&&pickB>=0){bs.splice(pickB,1);pickB=-1;draw()}if(x==='c')m.remove();if(x==='ok'){g.balloons=bs;exMark();m.remove();render()}})}
 async function exSubmit(){const r=exCurRev();if(!(r.groups||[]).length){alert('至少要有 1 個圖組才能送審。');return}
-  await guard(async()=>{await saveEx(Object.assign({},r,{status:'pending',submittedAt:nowIso(),rejectNote:''}));toast('已送審');render()})}
+  await guard(async()=>{await saveEx(Object.assign({},r,{status:'pending',submittedAt:nowIso(),rejectNote:'',rowNotes:[]}));toast('已送審');render()})}
 async function exVoid(){const r=exCurRev();const ok=await dialog(`<h3>捨棄草稿</h3><p>${esc(r.title)} ${revTxt(r.rev)} 會標示為「已捨棄」（檔案保留）。</p>`,()=>true,'捨棄');if(!ok)return;
   await guard(async()=>{await saveEx(Object.assign({},r,{status:'void'}));S.exRev=0;if(!cur(S.exps[S.exBook])||cur(S.exps[S.exBook]).status==='void')S.exBook='';render()})}
 async function exRevise(){const x=S.exps[S.exBook],e=effective(x);
@@ -1070,10 +1078,28 @@ async function exApprove(id){const x=S.exps[id],r=working(x);if(!r||r.status!=='
     await saveEx(Object.assign({},r,{no,status:'effective',approvedAt:nowIso(),approvedBy:'管理者',effDate:today()}));
     for(const y of revs(x))if(y.status==='effective'&&y.rev!==r.rev)await saveEx(Object.assign({},y,{status:'obsolete',obsoletedAt:nowIso()}));
     toast('已核准：'+no+' '+revTxt(r.rev));render()})}
+/* v0.4.2 爆炸圖逐項意見：審閱（待核准）時依「圖組＋編號」寫，暫存 sessionStorage，退回時寫進 rowNotes */
+const exNoteKey=r=>'x:'+r.exId+'@'+r.rev;
+function exNotesOf(r){return (r&&S.notes[exNoteKey(r)])||{}}
+function exSetNote(r,k,v){const K=exNoteKey(r);const o=S.notes[K]=S.notes[K]||{};if(String(v).trim())o[k]=String(v).slice(0,2000);else delete o[k];if(!Object.keys(o).length)delete S.notes[K];saveNotes()}
+function exNoteFor(g,p){const r=exCurRev();if(!r)return '';if(r.status==='pending')return exNotesOf(r)[g.id+'|'+p]||'';if(r.status==='draft'){const n=(r.rowNotes||[]).find(n=>n.gid===g.id&&String(n.pos)===String(p));return n?n.note:''}return ''}
+function exCanNote(r){return S.admin&&!S.ro&&r&&r.status==='pending'&&!S.exRev}
+function exNoteBox(g,p){const r=exCurRev();if(exCanNote(r))return `<div class="exnote"><textarea data-xn="${esc(g.id+'|'+p)}" rows="2" placeholder="💬 修改意見（退回時一起存）">${esc(exNotesOf(r)[g.id+'|'+p]||'')}</textarea></div>`;
+  const n=S.admin&&r&&r.status==='draft'?exNoteFor(g,p):'';return n?`<div class="note" style="margin:4px 0 0">💬 退回意見：${esc(n)}</div>`:''}
+function exNotesList(r){const nt=exNotesOf(r);return Object.keys(nt).map(k=>{const i=k.indexOf('|');const gid=k.slice(0,i),pos=k.slice(i+1);const g=(r.groups||[]).find(g=>g.id===gid);if(!g)return null;
+  const w=(g.rows||[]).find(w=>String(w.pos)===pos);return {gid,code:g.code,gname:g.name||g.code,pos,text:w?String(w.zh||w.en||'').slice(0,80):'（零件表沒有這個編號）',note:nt[k]}}).filter(Boolean)
+  .sort((a,b)=>a.code.localeCompare(b.code)||(parseInt(a.pos)||0)-(parseInt(b.pos)||0)||a.pos.localeCompare(b.pos))}
+function exNotesText(r){const L=['爆炸圖退回意見','爆炸圖：'+(r.no||'（未編號）')+' '+r.title+' '+revTxt(r.rev)+'（exId '+r.exId+'；'+r.family+'／'+r.model+'）','退回原因：'+(r.rejectNote||'')];
+  for(const n of r.rowNotes||[])L.push(n.code+' 編號 '+n.pos+'（'+n.text+'）：'+n.note);
+  L.push('','重做時 explode.json 的 target 填 '+r.exId+'（退回中的草稿會被覆蓋，退回前內容保留在修訂紀錄）');return L.join('\n')}
+async function exCopyNotes(){const r=exCurRev();if(!r)return;const t=exNotesText(r);
+  try{await navigator.clipboard.writeText(t);toast('已複製意見，可以貼到對話給數位員工')}catch(e){dialog(`<h3>退回意見</h3><p class="hint">自動複製失敗，請手動全選複製：</p><textarea rows="12" style="width:640px">${esc(t)}</textarea>`,()=>true,'關閉')}}
 async function exReject(id){const x=S.exps[id],r=working(x);if(!r||r.status!=='pending')return;
-  const v=await dialog(`<h3>退回爆炸圖</h3><p>${esc(r.title)} ${revTxt(r.rev)}</p><label>退回原因（寫清楚哪個圖組、哪個編號要怎麼改，必填）</label><textarea id="rj" rows="5"></textarea>`,m=>m.querySelector('#rj').value.trim()||false,'退回');
-  if(!v)return;await guard(async()=>{const snap={rev:r.rev,groups:(r.groups||[]).map(g=>({code:g.code,name:g.name,img:g.img,nb:(g.balloons||[]).length,rows:(g.rows||[]).map(w=>({...w}))}))};
-    await saveEx(Object.assign({},r,{status:'draft',rejectNote:v,rejectedAt:nowIso(),rejectHist:[...(Array.isArray(r.rejectHist)?r.rejectHist:[]),{at:nowIso(),note:v,snap}].slice(-10)}));toast('已退回');render()})}
+  const list=exNotesList(r);
+  const v=await dialog(`<h3>退回爆炸圖</h3><p>${esc(r.title)} ${revTxt(r.rev)}</p>${list.length?`<p>逐項意見 <b>${list.length}</b> 條會一起存：</p><ul style="font-size:14px;max-height:240px;overflow:auto;margin:0 0 6px">${list.map(n=>`<li>${esc(n.code)} 編號 ${esc(n.pos)}（${esc(n.text)}）：${esc(n.note)}</li>`).join('')}</ul>`:'<p class="hint">沒有逐項意見（審閱時點編號或零件列下面可以寫）。</p>'}<label>退回原因／整體意見${list.length?'（選填）':'（必填）'}</label><textarea id="rj" rows="4"></textarea>`,m=>{const t=m.querySelector('#rj').value.trim();if(!t&&!list.length)return false;return t||'見逐項意見（'+list.length+' 條）'},'退回');
+  if(!v)return;await guard(async()=>{const snap={rev:r.rev,groups:(r.groups||[]).map(g=>({code:g.code,name:g.name,img:g.img,rot:+g.rot||0,nb:(g.balloons||[]).length,rows:(g.rows||[]).map(w=>({...w}))}))};
+    await saveEx(Object.assign({},r,{status:'draft',rejectNote:v,rowNotes:list,rejectedAt:nowIso(),rejectHist:[...(Array.isArray(r.rejectHist)?r.rejectHist:[]),{at:nowIso(),note:v,rowNotes:list,snap}].slice(-10)}));
+    delete S.notes[exNoteKey(r)];saveNotes();toast('已退回'+(list.length?'（逐項意見 '+list.length+' 條）':''));render()})}
 function exHist(){const x=S.exps[S.exBook];if(!x)return;const list=revs(x).filter(r=>S.admin||r.status==='effective'||r.status==='obsolete');
   const m=document.createElement('div');m.className='mask';m.innerHTML=`<div class="dlg" style="min-width:640px"><h3>修訂紀錄：${esc(cur(x).title)}</h3><table><tr><th>版次</th><th>狀態</th><th>修訂原因</th><th>作成</th><th>核准</th><th>生效日</th><th></th></tr>${list.reverse().map(r=>`<tr><td>${revTxt(r.rev)}</td><td><span class="st ${esc(r.status)}">${esc(STLBL[r.status]||r.status)}</span></td><td>${esc(r.reason||'')}${r.rejectNote?'<div class="hint">退回：'+esc(r.rejectNote)+'</div>':''}</td><td>${esc(r.author||'')}</td><td>${esc(r.approvedBy||'')}</td><td>${esc(r.effDate||'')}</td><td>${r.status==='void'?'':`<button class="btn s o" data-r="${+r.rev}">查看</button>`}</td></tr>`).join('')}</table><div class="row"><button class="btn o" data-x="c">關閉</button></div></div>`;
   document.body.appendChild(m);m.onclick=e=>{if(e.target.dataset.x==='c'||e.target===m)m.remove();const rv=e.target.dataset.r;if(rv){const r=x.revs[rv];S.exRev=(r===cur(x))?0:Number(rv);m.remove();render()}}}
@@ -1082,6 +1108,7 @@ function exDiff(a,b){if(!a)return `<p class="hint">新制定：圖組 ${(b.group
   if(exModels(a).join('、')!==exModels(b).join('、'))o.push(`<div><b>適用型號</b>：<span class="del">${esc(exModels(a).join('、')||'（無）')}</span> → <span class="add">${esc(exModels(b).join('、')||'（無）')}</span></div>`);
   for(const g of b.groups||[]){const ga=GA.get(String(g.code).toLowerCase());if(!ga){o.push(`<div><b>圖組 ${esc(g.code)}</b>：<span class="add">新增「${esc(g.name)}」，零件 ${(g.rows||[]).length} 項</span></div>`);continue}
     if(ga.img!==g.img)o.push(`<div><b>${esc(g.code)}</b>：<span class="add">換了爆炸圖圖片</span></div>`);
+    if((+ga.rot||0)!==(+g.rot||0))o.push(`<div><b>${esc(g.code)} 預設方向</b>：<span class="del">${+ga.rot||0}°</span> → <span class="add">${+g.rot||0}°</span></div>`);
     const nb=(g.balloons||[]).length,na=(ga.balloons||[]).length;if(nb!==na||JSON.stringify(ga.balloons||[])!==JSON.stringify(g.balloons||[]))o.push(`<div><b>${esc(g.code)} 圖上位置</b>：<span class="del">${na} 個</span> → <span class="add">${nb} 個</span></div>`);
     const A=new Map((ga.rows||[]).map(w=>[String(w.pos)+'|'+(w.pn||''),w])),B=new Map((g.rows||[]).map(w=>[String(w.pos)+'|'+(w.pn||''),w]));
     for(const [k,w] of B){const x=A.get(k);if(!x){o.push(`<div><b>${esc(g.code)}-${esc(w.pos)}</b>：<span class="add">新增「${esc(w.zh||w.en)}」${esc(w.pn)}</span></div>`);continue}
@@ -1110,6 +1137,7 @@ function checkExDraft(d,files){
   const codes=new Set();
   for(const [gi,g] of d.groups.entries()){const n='圖組 '+(gi+1);if(!g||typeof g!=='object')return n+' 格式錯誤';
     if(!GCODE_RE.test(String(g.code||'')))return n+' 代碼（code）只能用英數、- 和 _';if(codes.has(String(g.code).toLowerCase()))return '圖組代碼重複：'+str(g.code,40);codes.add(String(g.code).toLowerCase());
+    if(g.rot!==undefined&&!EXROTS.includes(+g.rot))return n+' rot 只能是 0、90、180、270';
     if(!EXFILE_RE.test(String(g.img||'')))return n+' 圖片檔名不合規則：'+str(g.img,60);if(!files.has(g.img))return n+' 找不到圖片：'+g.img;
     if(!Array.isArray(g.rows||[])||(g.rows||[]).length>3000)return n+' 零件清單錯誤（最多 3000 項）';if(!Array.isArray(g.balloons||[])||(g.balloons||[]).length>5000)return n+' 位置清單錯誤';
     for(const [i,w] of (g.rows||[]).entries()){if(!w||!str(w.pos,10).trim())return n+' 第 '+(i+1)+' 項沒有 Pos';if(w.models!==undefined&&!Array.isArray(w.models))return n+' 第 '+(i+1)+' 項 models 要是陣列'}
@@ -1135,7 +1163,7 @@ async function importExDraft(name){const it=(S.inbox||[]).find(x=>x.name===name&
     else if(base&&base.pdf)r.pdf={...base.pdf};
     for(const g of d.groups){const f=await(await it.h.getFileHandle(g.img)).getFile();const bmp=await createImageBitmap(f);const buf=await f.arrayBuffer();
       const fn=(await sha256hex(buf)).slice(0,20)+(/\.png$/i.test(g.img)?'.png':'.jpg');await writeFile(fd,fn,new Blob([buf]));
-      r.groups.push({id:uid(),code:String(g.code),name:str(g.name||g.code,120),img:fn,w:bmp.width,h:bmp.height,
+      r.groups.push({id:uid(),code:String(g.code),name:str(g.name||g.code,120),img:fn,w:bmp.width,h:bmp.height,rot:EXROTS.includes(+g.rot)?+g.rot:0,
         balloons:(g.balloons||[]).map(b=>({n:str(b.n,10).trim(),x:Math.round(+b.x),y:Math.round(+b.y)})),
         rows:(g.rows||[]).map(w=>({id:uid(),pos:str(w.pos,10).trim(),en:str(w.en,200),zh:str(w.zh,200),qty:str(w.qty,20),pn:str(w.pn,40),note:str(w.note,300),models:Array.isArray(w.models)?w.models.map(m=>str(m,60).trim()).filter(Boolean).slice(0,50):[],tags:Array.isArray(w.tags)?w.tags.filter(t=>EXP_TAG[t]):[]}))})}
     await saveEx(r);
@@ -1144,6 +1172,7 @@ async function importExDraft(name){const it=(S.inbox||[]).find(x=>x.name===name&
 
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{
+  if(e.target.closest('.exnote'))return;
   const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a;
   if(((S.view==='edit'&&S.edDirty)||(S.view==='spedit'&&S.spDirty)||(S.view==='exedit'&&S.exDirty))&&['go','fam','proc','doc','logout','reload','pick','spfam','spjump','spgo','exfam','exbook','exjump','exgo'].includes(a)&&!confirm('編輯內容還沒儲存，確定離開？'))return;
   switch(a){
@@ -1215,6 +1244,10 @@ document.addEventListener('click',async e=>{
     case 'exgo':{const x=S.exps[t.dataset.id];if(!x)return;const r=cur(x);S.exModel='';S.exPop='';S.view='ex';S.exFam=r.family;S.exBook=x.id;S.exGrp='';S.exRev=0;S.exQ='';S.exF='';S.exSel='';return render()}
     case 'exb':if(window.__exDragged&&Date.now()-window.__exDragged<200)return;return exSelect(t.dataset.n,false,true,[+t.getAttribute('cx'),+t.getAttribute('cy')]);
     case 'expopx':return exHidePop();
+    case 'exrot':{const g=exGroup(exCurRev());if(!g)return;const k=S.exBook+'/'+g.id;S.exRotTmp[k]=((S.exRotTmp[k]||0)+90)%360;delete EXV[S.exBook+'/'+S.exGrp];return render()}
+    case 'exgrot':{const g=S.exEd.groups[+t.dataset.g];g.rot=((EXROTS.includes(+g.rot)?+g.rot:0)+90)%360;exMark();return render()}
+    case 'excopynotes':return exCopyNotes();
+    case 'exnotego':{S.exGrp=t.dataset.g;S.exQ='';S.exF='';S.exModel='';S.exSel=String(t.dataset.p);S.exPop=String(t.dataset.p);S.exPopXY=null;S.exCenter=true;return render()}
     case 'exmodel':S.view='ex';S.exModel=t.dataset.m;if(S.exBook!==t.dataset.id){S.exBook=t.dataset.id;S.exGrp=''}S.exRev=0;S.exQ='';S.exF='';S.exSel='';S.exPop='';return render();
     case 'exr':return exSelect(t.dataset.p,true,true);
     case 'exf':S.exF=S.exF===t.dataset.v?'':t.dataset.v;S.exSel='';S.exPop='';return render();
@@ -1245,6 +1278,7 @@ document.addEventListener('click',async e=>{
 function qInput(el){const pos=el.selectionStart,id=el.id;if(id==='exq'){S.exQ=el.value;S.exSel='';exRefresh();return}if(id==='q')S.q=el.value;else S.spQ=el.value;render();const q=document.getElementById(id);if(q){q.focus();q.setSelectionRange(pos,pos)}}
 document.addEventListener('compositionend',e=>{if(e.target.id==='q'||e.target.id==='spq'||e.target.id==='exq')qInput(e.target)}); // 注音等輸入法選字完才重畫
 document.addEventListener('input',e=>{const el=e.target;
+  if(el.dataset.xn!==undefined){const r=exCurRev();if(!exCanNote(r))return;exSetNote(r,el.dataset.xn,el.value);const c=$('#exncount');if(c)c.textContent=exNotesList(r).length;const [gid,p]=[el.dataset.xn.slice(0,el.dataset.xn.indexOf('|')),el.dataset.xn.slice(el.dataset.xn.indexOf('|')+1)];document.querySelectorAll('.exnote textarea').forEach(t=>{if(t!==el&&t.dataset.xn===el.dataset.xn)t.value=el.value});return}
   if(el.id==='q'||el.id==='spq'||el.id==='exq'){if(e.isComposing)return;qInput(el);return}
   if(S.view==='exedit'&&S.exEd){const r=S.exEd;
     if(el.dataset.xk){if(el.dataset.xk==='modelsTxt')r.models=exSplitM(el.value);else r[el.dataset.xk]=el.value;exMark();return}
