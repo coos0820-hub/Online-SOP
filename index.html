@@ -116,6 +116,9 @@ table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}th,td{b
 .exbody{flex:1;display:flex;gap:8px;min-height:0}.exdraw{flex:1.3;background:#fff;border:1px solid #d5dbe3;border-radius:8px;overflow:hidden;position:relative;cursor:grab;touch-action:none;min-height:420px}
 .exin{position:absolute;left:0;top:0;transform-origin:0 0}.exin img{display:block;user-select:none}.exin svg{position:absolute;left:0;top:0}
 .exb{fill:transparent;stroke:transparent;stroke-width:6;cursor:pointer}.exb:hover{stroke:#2563eb;fill:#2563eb22}.exb.hit{stroke:#e11d48;fill:#e11d4826;stroke-width:9}.exb.spare{stroke:#16a34a;fill:#16a34a22;stroke-width:8}.exb.kit{stroke:#7c3aed;fill:#7c3aed22;stroke-width:8}
+.exb.dim{opacity:.25}.expop{position:absolute;z-index:4;background:#fff;border:2px solid #e11d48;border-radius:8px;box-shadow:0 4px 14px #0003;padding:6px 10px;font-size:13px;max-width:300px;line-height:1.5;cursor:default}
+.expop .exph{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #eef1f5;margin-bottom:3px}.expop .exph b{color:#e11d48;font-size:15px}.expop .x{cursor:pointer;color:#6b7a8c}
+.expop .zh{color:#123a63;font-weight:700}.expop .en{color:#6b7a8c;font-size:12px}.expop .expr+.expr{border-top:1px dashed #d5dbe3;margin-top:4px;padding-top:4px}.expop .nofit{opacity:.55}
 .exb.blink{animation:exbl .9s 2}@keyframes exbl{50%{stroke-width:22}}
 .exzoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px}.exzoom button{background:#123a63;color:#fff;border:0;width:30px;height:28px;border-radius:5px;font-size:16px}
 .exhint{position:absolute;left:8px;bottom:6px;font-size:12px;color:#6b7a8c;background:#ffffffcc;padding:1px 6px;border-radius:4px}
@@ -138,7 +141,7 @@ tr.hl td{background:#fef9c3}
 <div id="app"></div>
 <script>
 'use strict';
-const APPVER='v0.4.0';
+const APPVER='v0.4.1';
 document.getElementById('ver').textContent=APPVER;
 const PROCS=[['10','拆解檢查'],['20','噴砂清洗'],['30','檢整組裝'],['40','噴漆塗層'],['50','性能測試']];
 const DEF_FAMILIES=["R5","Mink","COBRA","Seco","Dolphin","Panda","Puma","Samos","Fossa","Huckepack","其他品牌"];
@@ -183,7 +186,7 @@ async function subdir(dir,name,create){try{return await dir.getDirectoryHandle(n
 const S={root:null,rootName:'',ro:false,admin:false,perm:'',loading:false,err:'',
   set:null,setState:'',setErr:'',shared:null,sharedSrc:'',relay:null,
   docs:{},bad:[],view:'browse',fam:'',proc:'',doc:'',rev:0,model:'',q:'',open:{},ed:null,edDirty:false,
-  specs:{},spFam:'',spQ:'',spModel:'',spRev:0,spHl:'',spEd:null,spDirty:false,exps:{},exFam:'',exBook:'',exGrp:'',exRev:0,exQ:'',exF:'',exSel:'',exEd:null,exDirty:false,exCenter:false,notes:(()=>{try{return JSON.parse(sessionStorage.getItem('sop_notes')||'{}')}catch(e){return{}}})()};
+  specs:{},spFam:'',spQ:'',spModel:'',spRev:0,spHl:'',spEd:null,spDirty:false,exps:{},exFam:'',exBook:'',exGrp:'',exRev:0,exQ:'',exF:'',exSel:'',exEd:null,exDirty:false,exCenter:false,exModel:'',exPop:'',notes:(()=>{try{return JSON.parse(sessionStorage.getItem('sop_notes')||'{}')}catch(e){return{}}})()};
 const DEF_SET=()=>({app:'sop-settings',v:1,codes:{R5:'R5',Mink:'MINK',COBRA:'COBRA','其他品牌':'OTH'},seq:{},updatedAt:''});
 function famCode(f){const c=S.set&&S.set.codes||{};const k=Object.keys(c).find(x=>x.toLowerCase()===String(f).toLowerCase());return k?c[k]:String(f).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8)||'X'}
 function families(){
@@ -296,7 +299,7 @@ function render(){renderHdr();renderBars();
   if(S.view==='needs'){a.innerHTML=needsView();return}
   if(S.view==='spedit'&&S.spEd){a.innerHTML=spEditView();hydrate(a);return}
   if(S.view==='exedit'&&S.exEd){a.innerHTML=exEditView();hydrate(a);return}
-  if(S.view==='ex'){a.innerHTML=exView();hydrate(a);exApply();if(S.exCenter&&S.exSel){S.exCenter=false;setTimeout(()=>{exCenterOn(S.exSel);const tr=document.getElementById('exr-'+S.exSel);if(tr)tr.scrollIntoView({block:'center'})},0)}return}
+  if(S.view==='ex'){a.innerHTML=exView();hydrate(a);exApply();if(S.exCenter&&S.exSel){S.exCenter=false;setTimeout(()=>{exCenterOn(S.exSel);if(S.exPop)exShowPop(S.exPop);const tr=document.getElementById('exr-'+S.exSel);if(tr)tr.scrollIntoView({block:'center'})},0)}return}
   if(S.view==='spec'){a.innerHTML=specView();hydrate(a);if(S.spHl)setTimeout(()=>{const el=document.getElementById('sp-'+S.spHl);if(el)el.scrollIntoView({block:'center'})},0);return}
   a.innerHTML=browseView();hydrate(a)}
 function renderHdr(){
@@ -603,7 +606,7 @@ function inboxNew(){return (S.inbox||[]).filter(x=>x.state==='ok').length}
 function inboxHtml(){const L=S.inbox||[];if(S.ro)return '';
   const st={ok:['pending','可匯入'],bad:['bad','格式錯誤'],done:['done','已匯入']};
   return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="font-size:18px;margin:0">📥 數位員工草稿（70_SOP\\inbox）</h2><button class="btn o s" data-a="impscan">⟳ 重新掃描</button></div>
-  ${L.length?`<table style="margin-top:8px"><tr><th>草稿資料夾</th><th>內容</th><th>狀態</th><th></th></tr>${L.map(x=>{const d=x.d;const sd=x.sd;const xd=x.xd;return `<tr><td>${esc(x.name)}</td><td>${xd?`🧩 爆炸圖　<b>${esc(str(xd.family,60))} ${esc(str(xd.model,60))}</b>　圖組 ${xd.groups.length} 個・零件 ${xd.groups.reduce((a,g)=>a+(g.rows||[]).length,0)} 項・位置 ${xd.groups.reduce((a,g)=>a+(g.balloons||[]).length,0)} 個${xd.pdf?'・原始 PDF':''}${xd.source?'<div class="hint">來源：'+esc(str(xd.source,300))+'</div>':''}`:sd?`📐 規格表　<b>${esc(str(sd.family,60))}</b>　規格 ${(sd.rows||[]).length} 項・圖面 ${(sd.files||[]).length} 份${sd.keepFiles?'（保留原圖面）':''}${sd.source?'<div class="hint">來源：'+esc(str(sd.source,300))+'</div>':''}`:d?`${esc(str(d.family,60))}／${esc(String(d.proc))} ${esc(procName(String(d.proc)))}　<b>${esc(str(d.title,200))}</b>　${d.steps.length} 步${d.target?(()=>{const w=findTarget(String(d.target));return w&&working(w)?.status==='draft'?'　重做（覆蓋退回的草稿 '+esc(str(d.target,60))+'）':'　改版 '+esc(str(d.target,60))})():''}${d.source?'<div class="hint">來源：'+esc(str(d.source,300))+'</div>':''}`:x.state==='done'?`<span class="hint">已匯入 ${esc(x.done&&x.done.no||'')} ${esc(x.done&&x.done.at?String(x.done.at).slice(0,16).replace('T',' '):'')}</span>`:`<span class="hint" style="color:#991b1b">${esc(x.err)}</span>`}</td><td><span class="st ${st[x.state][0]}">${st[x.state][1]}</span></td><td>${x.state==='ok'?`<button class="btn s g" data-a="${x.kind==='spec'?'spimp':x.kind==='explode'?'eximp':'imp'}" data-n="${esc(x.name)}" ${canWrite()?'':'disabled'}>匯入成待核准</button>`:''}</td></tr>`}).join('')}</table>`:'<p class="hint">inbox 目前沒有草稿。</p>'}</div>`}
+  ${L.length?`<table style="margin-top:8px"><tr><th>草稿資料夾</th><th>內容</th><th>狀態</th><th></th></tr>${L.map(x=>{const d=x.d;const sd=x.sd;const xd=x.xd;return `<tr><td>${esc(x.name)}</td><td>${xd?`🧩 爆炸圖　<b>${esc(str(xd.family,60))} ${esc(str(xd.model,60))}</b>${Array.isArray(xd.models)&&xd.models.length?'（適用 '+xd.models.map(m=>esc(str(m,60))).join('、')+'）':''}　圖組 ${xd.groups.length} 個・零件 ${xd.groups.reduce((a,g)=>a+(g.rows||[]).length,0)} 項・位置 ${xd.groups.reduce((a,g)=>a+(g.balloons||[]).length,0)} 個${xd.pdf?'・原始 PDF':''}${xd.source?'<div class="hint">來源：'+esc(str(xd.source,300))+'</div>':''}`:sd?`📐 規格表　<b>${esc(str(sd.family,60))}</b>　規格 ${(sd.rows||[]).length} 項・圖面 ${(sd.files||[]).length} 份${sd.keepFiles?'（保留原圖面）':''}${sd.source?'<div class="hint">來源：'+esc(str(sd.source,300))+'</div>':''}`:d?`${esc(str(d.family,60))}／${esc(String(d.proc))} ${esc(procName(String(d.proc)))}　<b>${esc(str(d.title,200))}</b>　${d.steps.length} 步${d.target?(()=>{const w=findTarget(String(d.target));return w&&working(w)?.status==='draft'?'　重做（覆蓋退回的草稿 '+esc(str(d.target,60))+'）':'　改版 '+esc(str(d.target,60))})():''}${d.source?'<div class="hint">來源：'+esc(str(d.source,300))+'</div>':''}`:x.state==='done'?`<span class="hint">已匯入 ${esc(x.done&&x.done.no||'')} ${esc(x.done&&x.done.at?String(x.done.at).slice(0,16).replace('T',' '):'')}</span>`:`<span class="hint" style="color:#991b1b">${esc(x.err)}</span>`}</td><td><span class="st ${st[x.state][0]}">${st[x.state][1]}</span></td><td>${x.state==='ok'?`<button class="btn s g" data-a="${x.kind==='spec'?'spimp':x.kind==='explode'?'eximp':'imp'}" data-n="${esc(x.name)}" ${canWrite()?'':'disabled'}>匯入成待核准</button>`:''}</td></tr>`}).join('')}</table>`:'<p class="hint">inbox 目前沒有草稿。</p>'}</div>`}
 function fileToPhoto(f,marks){return resizeImage(f).then(p=>{const k=p.w;const kh=p.h;
   p.marks=(Array.isArray(marks)?marks:[]).slice(0,20).map(m=>m&&m.t==='rect'?{t:'rect',x:Math.round((+m.x||0)*k),y:Math.round((+m.y||0)*kh),w:Math.round((+m.w||0)*k),h:Math.round((+m.h||0)*kh)}:{t:'arrow',x1:Math.round((+m.x1||0)*k),y1:Math.round((+m.y1||0)*kh),x2:Math.round((+m.x2||0)*k),y2:Math.round((+m.y2||0)*kh)});return p})}
 async function importDraft(name){const it=(S.inbox||[]).find(x=>x.name===name&&x.state==='ok'&&x.d);if(!it)return;const d=it.d;
@@ -893,9 +896,12 @@ function exBooks(fam){fam=String(fam||'').toLowerCase();return Object.values(S.e
   .sort((a,b)=>String(cur(a).model).localeCompare(String(cur(b).model))||String(cur(a).title).localeCompare(String(cur(b).title)))}
 function exCurRev(){const x=S.exps[S.exBook];return x&&(S.exRev&&x.revs[S.exRev]?x.revs[S.exRev]:cur(x))}
 function exGroup(r){const g=(r&&r.groups||[]);return g.find(y=>y.id===S.exGrp)||g[0]||null}
+function exSplitM(t){return [...new Set(String(t||'').split(/[,，、;；\n]+/).map(x=>x.trim()).filter(Boolean))].slice(0,50)}
+function exModels(r){return Array.isArray(r.models)&&r.models.length?r.models.map(String):(r.model?[String(r.model)]:[])}
+function exRowFits(w){return !S.exModel||!Array.isArray(w.models)||!w.models.length||w.models.some(m=>m.toLowerCase()===S.exModel.toLowerCase())}
 function exTags(w){return Array.isArray(w.tags)?w.tags.filter(t=>EXP_TAG[t]):[]}
 function exRowsShown(g){const q=S.exQ.trim().toLowerCase();
-  return (g.rows||[]).filter(w=>(!S.exF||exTags(w).includes(S.exF))&&(!q||[w.pos,w.zh,w.en,w.pn,w.note].join(' ').toLowerCase().includes(q)))}
+  return (g.rows||[]).filter(w=>exRowFits(w)&&(!S.exF||exTags(w).includes(S.exF))&&(!q||[w.pos,w.zh,w.en,w.pn,w.note].join(' ').toLowerCase().includes(q)))}
 const EXREF_RE=/\{零件[:：]\s*([A-Za-z0-9_-]{1,40}?)-([A-Za-z0-9]{1,6})\s*\}/g;
 function exRef(code,pos,any){code=String(code).toLowerCase();pos=String(pos).toLowerCase();
   for(const x of Object.values(S.exps||{})){const r=any?cur(x):effective(x);if(!r)continue;
@@ -904,15 +910,19 @@ function exRef(code,pos,any){code=String(code).toLowerCase();pos=String(pos).toL
 function withExRefs(t){return t.replace(EXREF_RE,(m,c,p)=>{const f=exRef(c,p);if(!f)return `<span class="sref" style="color:#b45309;text-decoration:none">🧩 ${c}-${p}（爆炸圖尚未生效）</span>`;const w=f.w;
   return `<a class="sref" data-a="exjump" data-c="${esc(f.g.code)}" data-p="${esc(w.pos)}" title="開啟爆炸圖">🧩 ${esc(w.pos)} ${esc(w.zh||w.en)}${w.zh&&w.en?'（'+esc(w.en)+'）':''}${w.pn?'・'+esc(w.pn):''}</a>`})}
 function exJump(code,pos){const f=exRef(code,pos,S.admin)||exRef(code,pos,true);if(!f){toast('找不到零件 '+code+'-'+pos);return}closeSM();
-  S.view='ex';S.exFam=f.r.family;S.exBook=f.x.id;S.exGrp=f.g.id;S.exRev=0;S.exQ='';S.exF='';S.exSel=String(f.w.pos);S.exCenter=true;render()}
+  S.view='ex';S.exFam=f.r.family;S.exBook=f.x.id;S.exGrp=f.g.id;S.exRev=0;S.exQ='';S.exF='';if(S.exModel&&!exModels(f.r).some(m=>m.toLowerCase()===S.exModel.toLowerCase()))S.exModel='';if(!exRowFits(f.w))S.exModel='';S.exSel=String(f.w.pos);S.exPop=String(f.w.pos);S.exPopXY=null;S.exCenter=true;render()}
 function exNav(){const fams=families();
   return `<div class="hint" style="margin-bottom:6px">🧩 爆炸圖（機種 → 型號 → 圖組）</div>`+fams.map(f=>{const bs=exBooks(f);const on=S.exFam.toLowerCase()===String(f).toLowerCase();
     let h=`<div class="mk ${on?'on':''}" data-a="exfam" data-f="${esc(f)}"><span>${on?'▾':'▸'} ${esc(f)}</span><span class="hint">${bs.length||''}</span></div>`;
-    if(on){for(const x of bs){const r=cur(x);const gs=r.groups||[];const bon=S.exBook===x.id;
-      h+=`<div class="pr ${bon&&gs.length<2?'on':''}" data-a="exbook" data-id="${esc(x.id)}">${esc(r.model||r.title)}${S.admin&&r.status!=='effective'?` <span class="st ${esc(r.status)}">${esc(STLBL[r.status]||r.status)}</span>`:''}<b>${gs.length}</b></div>`;
-      if(bon&&gs.length>1)for(const g of gs)h+=`<div class="dl ${S.exGrp===g.id?'on':''}" data-a="exgrp" data-id="${esc(g.id)}">${esc(g.name||g.code)}</div>`}
+    if(on){const ms=new Map();for(const x of bs)for(const m of exModels(cur(x))){const k=m.toLowerCase();if(!ms.has(k))ms.set(k,{m,bs:[]});ms.get(k).bs.push(x)}
+      const L=[...ms.values()].sort((a,b)=>a.m.localeCompare(b.m));
+      for(const {m,bs:mb} of L){const bk=S.exps[S.exBook],am=(S.exModel||(bk&&cur(bk)?exModels(cur(bk))[0]||'':'')).toLowerCase();const mon=am===m.toLowerCase()&&mb.some(x=>x.id===S.exBook);
+        h+=`<div class="pr ${mon?'on':''}" data-a="exmodel" data-m="${esc(m)}" data-id="${esc(mb[0].id)}">${esc(m)}${S.admin&&mb.some(x=>cur(x).status!=='effective')?` <span class="st draft">未生效</span>`:''}${mb.length>1?'<b>'+mb.length+' 份</b>':''}</div>`;
+        if(mon)for(const x of mb){const r=cur(x);const gs=r.groups||[];
+          if(mb.length>1)h+=`<div class="dl ${S.exBook===x.id&&gs.length<2?'on':''}" data-a="exbook" data-id="${esc(x.id)}" data-m="${esc(m)}" style="font-weight:700">${esc(r.title)}</div>`;
+          if(S.exBook===x.id&&gs.length>1)for(const g of gs)h+=`<div class="dl ${S.exGrp===g.id?'on':''}" data-a="exgrp" data-id="${esc(g.id)}">${esc(g.name||g.code)}</div>`}}
      if(!bs.length)h+=`<div class="hint" style="padding:2px 20px">${S.admin?'還沒有爆炸圖':'還沒有生效的爆炸圖'}</div>`;
-     if(S.admin&&!S.ro)h+=`<div style="padding:4px 20px"><button class="btn s o" data-a="exnew" data-f="${esc(f)}" ${canWrite()?'':'disabled'}>＋ 新增型號</button></div>`}
+     if(S.admin&&!S.ro)h+=`<div style="padding:4px 20px"><button class="btn s o" data-a="exnew" data-f="${esc(f)}" ${canWrite()?'':'disabled'}>＋ 新增爆炸圖</button></div>`}
     return h}).join('')}
 function exView(){const x=S.exps[S.exBook];const r=x&&exCurRev();let main;
   if(!x||!r)main=`<div class="empty">← 選機種、型號，看爆炸圖和零件表。<br><span class="hint">點圖上的編號找零件，點零件看它在圖上的位置。</span></div>`;
@@ -925,11 +935,12 @@ function exHtml(x,r){const wk=working(x);const old=S.exRev&&r.status==='obsolete
     if(r.status==='pending')acts+=`<button class="btn s g" data-a="exapprove" data-id="${esc(x.id)}" ${canWrite()?'':'disabled'}>核准發佈</button> <button class="btn s r" data-a="exreject" data-id="${esc(x.id)}" ${canWrite()?'':'disabled'}>退回</button> `;
     if(r.status==='effective'&&!wk)acts+=`<button class="btn s" data-a="exrevise" ${canWrite()&&!x.bad.length?'':'disabled'}>📝 改版</button> `}
   acts+=`<button class="btn s o" data-a="exhist">修訂紀錄</button>`;
-  const nsp=g?(g.rows||[]).filter(w=>exTags(w).includes('spare')).length:0,nkit=g?(g.rows||[]).filter(w=>exTags(w).includes('kit')).length:0;
+  const nsp=g?(g.rows||[]).filter(w=>exRowFits(w)&&exTags(w).includes('spare')).length:0,nkit=g?(g.rows||[]).filter(w=>exRowFits(w)&&exTags(w).includes('kit')).length:0;
   return `${old?`<div class="bar" style="border-radius:8px">這是已廢止的舊版（${revTxt(r.rev)}），不是目前的生效版本。<button class="btn s o" data-a="excur">回到目前版本</button></div>`:''}
   ${r.status==='draft'&&r.rejectNote?`<div class="bar err" style="border-radius:8px">退回原因：${esc(r.rejectNote)}</div>`:''}
   <div class="card" style="margin:0;padding:8px 12px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
    <b style="font-size:16px">${esc(r.family)} ${esc(r.model||'')}${g&&(r.groups||[]).length>1?'・'+esc(g.name||g.code):''}</b>
+   ${exModels(r).length>1?`<label style="display:inline;margin:0;color:#1d2733">型號 <select id="exmsel" style="width:auto;padding:3px 6px"><option value="">全部（${exModels(r).length} 個）</option>${exModels(r).map(m=>`<option ${S.exModel.toLowerCase()===m.toLowerCase()?'selected':''}>${esc(m)}</option>`).join('')}</select></label>`:''}
    <span class="hint">${esc(r.no||'（核准時編號）')} ${revTxt(r.rev)}${S.admin||r.status!=='effective'?` <span class="st ${esc(r.status)}">${esc(STLBL[r.status]||r.status)}</span>`:''}${r.effDate?'・生效 '+esc(r.effDate):''}${g?'・圖組代碼 '+esc(g.code):''}</span>
    <span style="flex:1"></span>
    <input id="exq" placeholder="🔍 料號、英文或中文名稱" value="${esc(S.exQ)}" style="width:230px;padding:5px 8px;border:1px solid #c5ced9;border-radius:6px">
@@ -937,35 +948,48 @@ function exHtml(x,r){const wk=working(x);const old=S.exRev&&r.status==='obsolete
    <button class="btn s ${S.exF==='kit'?'on2':'o'}" data-a="exf" data-v="kit" ${nkit?'':'disabled'}>只看大修包（${nkit}）</button>
    ${r.pdf?`<button class="btn s o" data-a="expdf" data-id="${esc(x.id)}" data-f="${esc(r.pdf.file)}" data-n="${esc(r.pdf.name||'備品手冊')}">⬇ 原始 PDF</button>`:''}
    ${acts}</div>
+   ${exModels(r).length>1?`<div class="hint" style="margin-top:2px">適用型號：${exModels(r).map(esc).join('、')}${S.exModel?'　<b style="color:#c2410c">目前只顯示 '+esc(S.exModel)+' 適用的零件</b>':''}</div>`:''}
    ${r.source?`<div class="hint" style="margin-top:2px">來源：${esc(r.source)}${r.kits&&r.kits.length?'・大修包：'+r.kits.map(k=>esc(k.name)+(k.no?' '+esc(k.no):'')).join('、'):''}</div>`:''}</div>
   ${g?`<div class="exbody"><div class="exdraw" id="exdraw" data-id="${esc(x.id)}">${g.img?`<div class="exin" id="exin" style="width:${+g.w||1}px;height:${+g.h||1}px"><img data-ex="${esc(x.id)}" data-f="${esc(g.img)}" alt="" draggable="false" width="${+g.w||1}" height="${+g.h||1}"><svg id="exsvg" viewBox="0 0 ${+g.w||1} ${+g.h||1}" width="${+g.w||1}" height="${+g.h||1}">${exBalloons(g)}</svg></div>`:'<div class="empty">這個圖組還沒有圖</div>'}
-    <div class="exzoom"><button data-a="exz" data-v="in" title="放大">＋</button><button data-a="exz" data-v="out" title="縮小">－</button><button data-a="exz" data-v="fit" title="整張">⤢</button></div><div class="exhint">滾輪縮放・拖曳移動・點編號找零件</div></div>
+    <div class="expop" id="expop" style="display:none"></div><div class="exzoom"><button data-a="exz" data-v="in" title="放大">＋</button><button data-a="exz" data-v="out" title="縮小">－</button><button data-a="exz" data-v="fit" title="整張">⤢</button></div><div class="exhint">滾輪縮放・拖曳移動・點編號找零件</div></div>
     <div class="exlist" id="exlist">${exListHtml(g)}</div></div>`:'<div class="card"><p class="hint">這份還沒有圖組。</p></div>'}`}
 function exBalloons(g){const sel=S.exSel?String(S.exSel):'';const shown=new Set(exRowsShown(g).map(w=>String(w.pos)));const filt=!!(S.exQ.trim()||S.exF);
   const tagOf=p=>{const w=(g.rows||[]).find(w=>String(w.pos)===p);return w?exTags(w):[]};const R=Math.max(14,Math.round(Math.max(+g.w||0,+g.h||0)/90));
-  return (g.balloons||[]).map(b=>{const p=String(b.n);let c='';if(p===sel)c='hit';else if(filt&&shown.has(p))c=S.exF==='kit'?'kit':S.exF==='spare'?'spare':'hit';
+  const fit=new Set((g.rows||[]).filter(exRowFits).map(w=>String(w.pos)));const has=new Set((g.rows||[]).map(w=>String(w.pos)));
+  return (g.balloons||[]).map(b=>{const p=String(b.n);let c='';if(p===sel)c='hit';else if(filt&&shown.has(p))c=S.exF==='kit'?'kit':S.exF==='spare'?'spare':'hit';else if(S.exModel&&has.has(p)&&!fit.has(p))c='dim';
     return `<circle class="exb ${c}" data-a="exb" data-n="${esc(p)}" cx="${+b.x||0}" cy="${+b.y||0}" r="${R}"/>`}).join('')}
 function exListHtml(g){const L=exRowsShown(g);const sel=S.exSel?String(S.exSel):'';const noB=new Set((g.rows||[]).map(w=>String(w.pos)).filter(p=>!(g.balloons||[]).some(b=>String(b.n)===p)));
-  return `<table><thead><tr><th style="width:44px">Pos</th><th>名稱</th><th style="width:44px">數量</th><th style="width:104px">料號</th></tr></thead><tbody>${L.map(w=>`<tr id="exr-${esc(w.pos)}" class="${String(w.pos)===sel?'hit':''}" data-a="exr" data-p="${esc(w.pos)}"><td>${esc(w.pos)}${noB.has(String(w.pos))?'<div class="hint" title="圖上沒有這個編號的位置">—</div>':''}</td><td><span class="zh">${esc(w.zh||w.en)}</span>${exTags(w).map(t=>`<span class="tag ${EXP_TAG[t][1]}">${EXP_TAG[t][0]}</span>`).join('')}${w.zh&&w.en?`<div class="en">${esc(w.en)}</div>`:''}${w.note?`<div class="hint">${esc(w.note)}</div>`:''}</td><td>${esc(w.qty)}</td><td style="font-family:monospace">${esc(w.pn)}</td></tr>`).join('')||`<tr><td colspan="4" class="hint">沒有符合的零件</td></tr>`}</tbody></table>
+  return `<table><thead><tr><th style="width:44px">Pos</th><th>名稱</th><th style="width:44px">數量</th><th style="width:104px">料號</th></tr></thead><tbody>${L.map(w=>`<tr id="exr-${esc(w.pos)}" class="${String(w.pos)===sel?'hit':''}" data-a="exr" data-p="${esc(w.pos)}"><td>${esc(w.pos)}${noB.has(String(w.pos))?'<div class="hint" title="圖上沒有這個編號的位置">—</div>':''}</td><td><span class="zh">${esc(w.zh||w.en)}</span>${exTags(w).map(t=>`<span class="tag ${EXP_TAG[t][1]}">${EXP_TAG[t][0]}</span>`).join('')}${w.zh&&w.en?`<div class="en">${esc(w.en)}</div>`:''}${Array.isArray(w.models)&&w.models.length?`<div class="hint" style="color:#0369a1">限 ${w.models.map(esc).join('、')}</div>`:''}${w.note?`<div class="hint">${esc(w.note)}</div>`:''}</td><td>${esc(w.qty)}</td><td style="font-family:monospace">${esc(w.pn)}</td></tr>`).join('')||`<tr><td colspan="4" class="hint">沒有符合的零件</td></tr>`}</tbody></table>
   <div class="hint" style="padding:6px">${(g.rows||[]).length} 項${L.length!==(g.rows||[]).length?'，顯示 '+L.length+' 項':''}。SOP 步驟寫 <b>{零件:${esc(g.code)}-編號}</b> 會帶出這裡的零件。</div>`}
 /* 縮放與移動 */
 const EXV={};
 function exApply(){const dr=$('#exdraw'),inn=$('#exin');if(!dr||!inn)return;const k=S.exBook+'/'+S.exGrp;let v=EXV[k];
   if(!v){const W=inn.offsetWidth,H=inn.offsetHeight,cw=dr.clientWidth,ch=dr.clientHeight;const z=Math.min(cw/W,ch/H)||0.3;v=EXV[k]={z,x:(cw-W*z)/2,y:(ch-H*z)/2}}
-  inn.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.z})`}
+  inn.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.z})`;exPopPos()}
+function exPopHtml(g,p){const all=(g.rows||[]).filter(w=>String(w.pos)===String(p));
+  if(!all.length)return `<div class="exph"><b>${esc(p)}</b><span class="x" data-a="expopx">✕</span></div><div class="hint">零件表沒有這個編號</div>`;
+  return `<div class="exph"><b>${esc(p)}</b><span class="x" data-a="expopx">✕</span></div>`+all.map(w=>`<div class="expr ${exRowFits(w)?'':'nofit'}"><div class="zh">${esc(w.zh||w.en)}${exTags(w).map(t=>`<span class="tag ${EXP_TAG[t][1]}">${EXP_TAG[t][0]}</span>`).join('')}</div>${w.zh&&w.en?`<div class="en">${esc(w.en)}</div>`:''}<div>料號 <b style="font-family:monospace">${esc(w.pn||'—')}</b>　數量 ${esc(w.qty||'—')}</div>${Array.isArray(w.models)&&w.models.length?`<div class="hint" style="color:#0369a1">限 ${w.models.map(esc).join('、')}${exRowFits(w)?'':'（不適用目前型號）'}</div>`:''}${w.note?`<div class="hint">${esc(w.note)}</div>`:''}</div>`).join('')}
+function exPopPos(){const pop=$('#expop');if(!pop)return;const r=exCurRev(),g=exGroup(r);const v=EXV[S.exBook+'/'+S.exGrp];const dr=$('#exdraw');
+  if(!g||!v||!dr||!S.exPop){pop.style.display='none';return}const b=(g.balloons||[]).find(b=>String(b.n)===String(S.exPop)&&(!S.exPopXY||(b.x===S.exPopXY[0]&&b.y===S.exPopXY[1])))||(g.balloons||[]).find(b=>String(b.n)===String(S.exPop));
+  if(!b){pop.style.display='none';return}if(!pop.innerHTML)pop.innerHTML=exPopHtml(g,S.exPop);pop.style.display='block';const R=Math.max(14,Math.round(Math.max(+g.w||0,+g.h||0)/90))*v.z;
+  let x=b.x*v.z+v.x+R+10,y=b.y*v.z+v.y-20;const W=pop.offsetWidth,H=pop.offsetHeight;if(x+W>dr.clientWidth-6)x=b.x*v.z+v.x-R-10-W;x=Math.max(6,x);y=Math.max(6,Math.min(y,dr.clientHeight-H-6));pop.style.left=x+'px';pop.style.top=y+'px'}
+function exShowPop(p,xy){const r=exCurRev(),g=exGroup(r);const pop=$('#expop');if(!g||!pop)return;S.exPop=String(p);S.exPopXY=xy||null;pop.innerHTML=exPopHtml(g,p);exPopPos()}
+function exHidePop(){S.exPop='';const pop=$('#expop');if(pop)pop.style.display='none'}
 function exZoom(f,cx,cy){const dr=$('#exdraw');if(!dr)return;const k=S.exBook+'/'+S.exGrp;const v=EXV[k];if(!v)return;
   if(cx===undefined){cx=dr.clientWidth/2;cy=dr.clientHeight/2}const z=Math.max(0.05,Math.min(4,v.z*f));v.x=cx-(cx-v.x)*z/v.z;v.y=cy-(cy-v.y)*z/v.z;v.z=z;exApply()}
 function exFit(){delete EXV[S.exBook+'/'+S.exGrp];exApply()}
 function exCenterOn(p){const r=exCurRev(),g=exGroup(r);const dr=$('#exdraw');if(!g||!dr)return;const bs=(g.balloons||[]).filter(b=>String(b.n)===String(p));if(!bs.length)return;
   const k=S.exBook+'/'+S.exGrp;exApply();const v=EXV[k];if(v.z<0.45)v.z=0.6;const b=bs[0];v.x=dr.clientWidth/2-b.x*v.z;v.y=dr.clientHeight/2-b.y*v.z;exApply()}
 function exRefresh(){const r=exCurRev(),g=exGroup(r);if(!g)return;const sv=$('#exsvg');if(sv)sv.innerHTML=exBalloons(g);const l=$('#exlist');if(l){l.innerHTML=exListHtml(g)}}
-function exSelect(p,center){S.exSel=String(p);exRefresh();const tr=document.getElementById('exr-'+p);if(tr)tr.scrollIntoView({block:'center'});if(center)exCenterOn(p);
+function exSelect(p,center,pop,xy){const r0=exCurRev(),g0=exGroup(r0);
+  if(g0&&!exRowsShown(g0).some(w=>String(w.pos)===String(p))&&(g0.rows||[]).some(w=>String(w.pos)===String(p)&&exRowFits(w))&&(S.exQ||S.exF)){S.exQ='';S.exF='';const q=$('#exq');if(q)q.value='';document.querySelectorAll('[data-a=exf]').forEach(b=>b.classList.replace('on2','o'));toast('已清除搜尋／篩選，顯示編號 '+p)}
+  S.exSel=String(p);exRefresh();if(pop)exShowPop(p,xy);else exHidePop();const tr=document.getElementById('exr-'+p);if(tr)tr.scrollIntoView({block:'center'});if(center)exCenterOn(p);
   const sv=$('#exsvg');if(sv)sv.querySelectorAll('.exb.hit').forEach(c=>{c.classList.remove('blink');void c.getBoundingClientRect();c.classList.add('blink')})}
 (function(){let drag=null;
   document.addEventListener('wheel',e=>{const dr=e.target.closest&&e.target.closest('#exdraw');if(!dr)return;e.preventDefault();const b=dr.getBoundingClientRect();exZoom(e.deltaY<0?1.2:1/1.2,e.clientX-b.left,e.clientY-b.top)},{passive:false});
-  document.addEventListener('pointerdown',e=>{const dr=e.target.closest&&e.target.closest('#exdraw');if(!dr||e.target.closest('.exzoom'))return;const v=EXV[S.exBook+'/'+S.exGrp];if(!v)return;drag={x:e.clientX,y:e.clientY,vx:v.x,vy:v.y,moved:false};});
+  document.addEventListener('pointerdown',e=>{const dr=e.target.closest&&e.target.closest('#exdraw');if(!dr||e.target.closest('.exzoom,.expop'))return;const v=EXV[S.exBook+'/'+S.exGrp];if(!v)return;drag={x:e.clientX,y:e.clientY,vx:v.x,vy:v.y,moved:false};});
   document.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;if(!drag.moved)return;const v=EXV[S.exBook+'/'+S.exGrp];if(!v)return;v.x=drag.vx+dx;v.y=drag.vy+dy;exApply()});
-  document.addEventListener('pointerup',()=>{if(drag&&drag.moved)window.__exDragged=Date.now();drag=null});
+  document.addEventListener('pointerup',e=>{if(drag&&drag.moved)window.__exDragged=Date.now();else if(drag&&!(e.target.closest&&e.target.closest('.exb,.expop')))exHidePop();drag=null});
 })();
 /* 寫入 */
 async function exDir(id,create){const d=await subdir(S.root,'explode',create);return d&&subdir(d,id,create)}
@@ -974,24 +998,25 @@ async function saveEx(r){await ensureWrite();const d=await exDir(r.exId,true);r.
 const GCODE_RE=/^[A-Za-z0-9_-]{1,40}$/;
 function modelCode(m){return String(m||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,20)||'X'}
 async function exNew(f){const ms=modelsOf(f);
-  const v=await dialog(`<h3>新增爆炸圖（${esc(f)}）</h3><label>型號（一份備品手冊一筆，例：DS 3010 F）</label><input id="exm" list="exml"><datalist id="exml">${ms.map(m=>`<option>${esc(m)}</option>`).join('')}</datalist><label>名稱</label><input id="ext" placeholder="例：COBRA DS 3010 F 備品手冊">`,m=>{const md=m.querySelector('#exm').value.trim();if(!md)return false;return{md,t:m.querySelector('#ext').value.trim()}},'建立草稿');
+  const v=await dialog(`<h3>新增爆炸圖（${esc(f)}）</h3><label>型號（一份備品手冊一筆，例：DS 3010 F）</label><input id="exm" list="exml"><datalist id="exml">${ms.map(m=>`<option>${esc(m)}</option>`).join('')}</datalist><label>名稱</label><input id="ext" placeholder="例：COBRA DS 3010 F 備品手冊"><label>適用型號（多個型號共用同一份圖時填，逗號或頓號分隔）</label><input id="exms" placeholder="例：RA 0010 C、RA 0016 C、RC 0010 C">`,m=>{const md=m.querySelector('#exm').value.trim();if(!md)return false;return{md,t:m.querySelector('#ext').value.trim(),ms:exSplitM(m.querySelector('#exms').value)}},'建立草稿');
   if(!v)return;if(exBooks(f).some(x=>String(cur(x).model).toLowerCase()===v.md.toLowerCase())){alert('這個型號已經有爆炸圖了');return}
-  await guard(async()=>{const r={app:'sop-explode',v:1,exId:'e'+uid(),rev:1,no:'',status:'draft',title:v.t||(f+' '+v.md+' 爆炸圖'),family:f,model:v.md,groups:[],kits:[],author:'管理者',source:'',reason:'新制定',createdAt:nowIso()};
+  await guard(async()=>{const r={app:'sop-explode',v:1,exId:'e'+uid(),rev:1,no:'',status:'draft',title:v.t||(f+' '+v.md+' 爆炸圖'),family:f,model:v.md,models:v.ms.length?v.ms:[],groups:[],kits:[],author:'管理者',source:'',reason:'新制定',createdAt:nowIso()};
     await saveEx(r);S.exFam=f;S.exBook=r.exId;S.exGrp='';exStartEdit(r)})}
 function exStartEdit(r){S.exEd=JSON.parse(JSON.stringify(r));S.exEd.groups=S.exEd.groups||[];S.exDirty=false;S.view='exedit';render()}
 function exMark(){S.exDirty=true;const d=$('#dirty');if(d)d.textContent='● 尚未儲存'}
 function exEditView(){const r=S.exEd;
   return `<main class="ed" style="max-width:1400px;margin:0 auto">
   <div class="card" style="position:sticky;top:-16px;z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:17px">✏ 編輯 ${esc(r.title)} ${revTxt(r.rev)}</b><span class="st draft">草稿</span><span id="dirty" class="hint">${S.exDirty?'● 尚未儲存':''}</span><span style="flex:1"></span><button class="btn o" data-a="exedcancel">離開</button> <button class="btn" data-a="exedsave">💾 儲存</button></div>
-  <div class="card"><div class="g3"><div><label>名稱</label><input data-xk="title" value="${esc(r.title)}"></div><div><label>型號</label><input data-xk="model" value="${esc(r.model)}"></div><div><label>作成</label><input data-xk="author" value="${esc(r.author)}"></div></div>
+  <div class="card"><div class="g3"><div><label>名稱</label><input data-xk="title" value="${esc(r.title)}"></div><div><label>名稱上的型號（例：DS 3010 F、RA/RC 0010–0016 C）</label><input data-xk="model" value="${esc(r.model)}"></div><div><label>作成</label><input data-xk="author" value="${esc(r.author)}"></div></div>
+  <div><label>適用型號（逗號或頓號分隔；空白＝只有上面那個型號）</label><input data-xk="modelsTxt" list="exmlist" value="${esc((r.models||[]).join('、'))}"><datalist id="exmlist">${modelsOf(r.family).map(m=>`<option>${esc(m)}</option>`).join('')}</datalist><div class="hint">左邊選單會在每個適用型號底下都出現這份；零件只適用部分型號時，在那一列的「限型號」填。</div></div>
   <div class="g2"><div><label>來源（手冊名稱、文件編號、頁次）</label><input data-xk="source" value="${esc(r.source)}"></div><div><label>修訂原因</label><input data-xk="reason" value="${esc(r.reason)}"></div></div>
   <p class="hint">機種 <b>${esc(r.family)}</b>。零件的中文名稱可以直接改；標籤「備品」「大修包」會出現在「只看常用備品／大修包」。</p></div>
   ${r.groups.map((g,gi)=>`<div class="card"><div class="g3"><div><label>圖組名稱</label><input data-xg="${gi}" data-f="name" value="${esc(g.name)}"></div><div><label>圖組代碼（SOP 引用 {零件:代碼-編號}）</label><input data-xg="${gi}" data-f="code" value="${esc(g.code)}"></div>
    <div style="display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap"><button class="btn s" data-a="expos" data-g="${gi}" ${g.img?'':'disabled'}>📍 標位置（${(g.balloons||[]).length}）</button><button class="btn s o" data-a="exgup" data-g="${gi}" ${gi?'':'disabled'}>▲</button><button class="btn s o" data-a="exgdn" data-g="${gi}" ${gi<r.groups.length-1?'':'disabled'}>▼</button><button class="btn s r" data-a="exgdel" data-g="${gi}">刪除圖組</button></div></div>
    <div style="display:flex;gap:12px;margin-top:8px;align-items:flex-start"><div style="width:220px;flex:none">${g.img?`<div class="pic" style="height:auto;aspect-ratio:${+g.w||1}/${+g.h||1};width:220px;background:#fff"><img data-ex="${esc(r.exId)}" data-f="${esc(g.img)}" ${g._blob?`data-blob="${g._blob}"`:''} alt=""></div>`:''}${dzHtml(`data-dz="exg" data-g="${gi}"`,g.img?'換圖：拖曳圖片到這裡':'拖曳爆炸圖圖片到這裡')}</div>
-   <div style="flex:1;min-width:0"><table class="sped"><tr><th style="width:56px">Pos</th><th>中文名稱</th><th>英文名稱</th><th style="width:56px">數量</th><th style="width:120px">料號</th><th style="width:120px">標籤</th><th>備註</th><th style="width:34px"></th></tr>
+   <div style="flex:1;min-width:0"><table class="sped"><tr><th style="width:56px">Pos</th><th>中文名稱</th><th>英文名稱</th><th style="width:56px">數量</th><th style="width:120px">料號</th><th style="width:120px">標籤</th><th style="width:130px">限型號</th><th>備註</th><th style="width:34px"></th></tr>
    ${(g.rows||[]).map((w,i)=>`<tr><td><input data-xr="${gi}" data-i="${i}" data-f="pos" value="${esc(w.pos)}"></td><td><input data-xr="${gi}" data-i="${i}" data-f="zh" value="${esc(w.zh)}"></td><td><input data-xr="${gi}" data-i="${i}" data-f="en" value="${esc(w.en)}"></td><td><input data-xr="${gi}" data-i="${i}" data-f="qty" value="${esc(w.qty)}"></td><td><input data-xr="${gi}" data-i="${i}" data-f="pn" value="${esc(w.pn)}"></td>
-    <td>${Object.keys(EXP_TAG).map(t=>`<label style="display:inline;margin-right:6px;color:#1d2733"><input type="checkbox" style="width:auto" data-xt="${gi}" data-i="${i}" data-t="${t}" ${exTags(w).includes(t)?'checked':''}> ${EXP_TAG[t][0]}</label>`).join('')}</td><td><input data-xr="${gi}" data-i="${i}" data-f="note" value="${esc(w.note)}"></td><td><button class="btn s r" data-a="exrdel" data-g="${gi}" data-i="${i}">✕</button></td></tr>`).join('')}</table>
+    <td>${Object.keys(EXP_TAG).map(t=>`<label style="display:inline;margin-right:6px;color:#1d2733"><input type="checkbox" style="width:auto" data-xt="${gi}" data-i="${i}" data-t="${t}" ${exTags(w).includes(t)?'checked':''}> ${EXP_TAG[t][0]}</label>`).join('')}</td><td><input data-xr="${gi}" data-i="${i}" data-f="modelsTxt" value="${esc((w.models||[]).join('、'))}" placeholder="全部"></td><td><input data-xr="${gi}" data-i="${i}" data-f="note" value="${esc(w.note)}"></td><td><button class="btn s r" data-a="exrdel" data-g="${gi}" data-i="${i}">✕</button></td></tr>`).join('')}</table>
    <div style="margin-top:6px"><button class="btn s" data-a="exradd" data-g="${gi}">＋ 新增零件</button> <button class="btn s o" data-a="expaste" data-g="${gi}">📋 從 Excel 貼上多列</button></div></div></div></div>`).join('')}
   <div class="card"><button class="btn" data-a="exgadd">＋ 新增圖組</button> <span class="hint">一個型號可以有多個圖組（例：MB 泵、DP 泵）。</span></div><div style="height:40px"></div></main>`}
 async function exImgFile(f){if(!IMG_OK(f))throw new Error('只收圖片');const bmp=await createImageBitmap(f);let blob=f,ext=/png/i.test(f.type||f.name)?'.png':'.jpg',w=bmp.width,h=bmp.height;
@@ -1054,11 +1079,13 @@ function exHist(){const x=S.exps[S.exBook];if(!x)return;const list=revs(x).filte
   document.body.appendChild(m);m.onclick=e=>{if(e.target.dataset.x==='c'||e.target===m)m.remove();const rv=e.target.dataset.r;if(rv){const r=x.revs[rv];S.exRev=(r===cur(x))?0:Number(rv);m.remove();render()}}}
 function exDiff(a,b){if(!a)return `<p class="hint">新制定：圖組 ${(b.groups||[]).length} 個，零件 ${(b.groups||[]).reduce((s,g)=>s+(g.rows||[]).length,0)} 項。</p>`;
   const o=[];const GA=new Map((a.groups||[]).map(g=>[String(g.code).toLowerCase(),g]));
+  if(exModels(a).join('、')!==exModels(b).join('、'))o.push(`<div><b>適用型號</b>：<span class="del">${esc(exModels(a).join('、')||'（無）')}</span> → <span class="add">${esc(exModels(b).join('、')||'（無）')}</span></div>`);
   for(const g of b.groups||[]){const ga=GA.get(String(g.code).toLowerCase());if(!ga){o.push(`<div><b>圖組 ${esc(g.code)}</b>：<span class="add">新增「${esc(g.name)}」，零件 ${(g.rows||[]).length} 項</span></div>`);continue}
     if(ga.img!==g.img)o.push(`<div><b>${esc(g.code)}</b>：<span class="add">換了爆炸圖圖片</span></div>`);
     const nb=(g.balloons||[]).length,na=(ga.balloons||[]).length;if(nb!==na||JSON.stringify(ga.balloons||[])!==JSON.stringify(g.balloons||[]))o.push(`<div><b>${esc(g.code)} 圖上位置</b>：<span class="del">${na} 個</span> → <span class="add">${nb} 個</span></div>`);
     const A=new Map((ga.rows||[]).map(w=>[String(w.pos)+'|'+(w.pn||''),w])),B=new Map((g.rows||[]).map(w=>[String(w.pos)+'|'+(w.pn||''),w]));
     for(const [k,w] of B){const x=A.get(k);if(!x){o.push(`<div><b>${esc(g.code)}-${esc(w.pos)}</b>：<span class="add">新增「${esc(w.zh||w.en)}」${esc(w.pn)}</span></div>`);continue}
+      if((x.models||[]).join('、')!==(w.models||[]).join('、'))o.push(`<div><b>${esc(g.code)}-${esc(w.pos)} 限型號</b>：<span class="del">${esc((x.models||[]).join('、')||'全部')}</span> → <span class="add">${esc((w.models||[]).join('、')||'全部')}</span></div>`);
       for(const [f,l] of [['zh','中文名稱'],['en','英文名稱'],['qty','數量'],['note','備註']])if(String(x[f]||'')!==String(w[f]||''))o.push(`<div><b>${esc(g.code)}-${esc(w.pos)} ${l}</b>：<span class="del">${esc(x[f]||'（空）')}</span> → <span class="add">${esc(w[f]||'（空）')}</span></div>`);
       if(exTags(x).join()!==exTags(w).join())o.push(`<div><b>${esc(g.code)}-${esc(w.pos)} 標籤</b>：<span class="del">${esc(exTags(x).map(t=>EXP_TAG[t][0]).join('、')||'（無）')}</span> → <span class="add">${esc(exTags(w).map(t=>EXP_TAG[t][0]).join('、')||'（無）')}</span></div>`)}
     for(const [k,x] of A)if(!B.has(k))o.push(`<div><b>${esc(g.code)}-${esc(x.pos)}</b>：<span class="del">刪除「${esc(x.zh||x.en)}」${esc(x.pn)}</span></div>`)}
@@ -1077,6 +1104,7 @@ function checkExDraft(d,files){
   if(!str(d.family,60).trim())return '沒有機種（family）';if(!str(d.model,60).trim())return '沒有型號（model）';
   const x=exFindBook(str(d.family,60).trim(),str(d.model,60).trim(),d.target);if(x==='none')return '改版對象（target）找不到：'+str(d.target,60);
   const w=x&&working(x);if(w&&w.status==='pending')return '這個型號的爆炸圖已有待核准版本（要重做請先退回）';if(w&&w.status==='draft'&&!w.rejectNote)return '這個型號的爆炸圖已有草稿（還沒送審、也不是退回的）';
+  if(d.models!==undefined&&(!Array.isArray(d.models)||d.models.length>50||d.models.some(m=>typeof m!=='string')))return '適用型號（models）要是文字陣列';
   if(!Array.isArray(d.groups)||!d.groups.length)return '沒有圖組（groups）';if(d.groups.length>30)return '圖組超過 30 個';
   if(d.pdf!==undefined&&d.pdf!==''){const fn=typeof d.pdf==='string'?d.pdf:d.pdf&&d.pdf.file;if(!EXPDF_RE.test(String(fn||'')))return 'PDF 檔名不合規則：'+str(fn,60);if(!files.has(fn))return '找不到 PDF：'+fn}
   const codes=new Set();
@@ -1084,7 +1112,7 @@ function checkExDraft(d,files){
     if(!GCODE_RE.test(String(g.code||'')))return n+' 代碼（code）只能用英數、- 和 _';if(codes.has(String(g.code).toLowerCase()))return '圖組代碼重複：'+str(g.code,40);codes.add(String(g.code).toLowerCase());
     if(!EXFILE_RE.test(String(g.img||'')))return n+' 圖片檔名不合規則：'+str(g.img,60);if(!files.has(g.img))return n+' 找不到圖片：'+g.img;
     if(!Array.isArray(g.rows||[])||(g.rows||[]).length>3000)return n+' 零件清單錯誤（最多 3000 項）';if(!Array.isArray(g.balloons||[])||(g.balloons||[]).length>5000)return n+' 位置清單錯誤';
-    for(const [i,w] of (g.rows||[]).entries())if(!w||!str(w.pos,10).trim())return n+' 第 '+(i+1)+' 項沒有 Pos';
+    for(const [i,w] of (g.rows||[]).entries()){if(!w||!str(w.pos,10).trim())return n+' 第 '+(i+1)+' 項沒有 Pos';if(w.models!==undefined&&!Array.isArray(w.models))return n+' 第 '+(i+1)+' 項 models 要是陣列'}
     for(const b of g.balloons||[])if(!b||!str(b.n,10).trim()||!isFinite(+b.x)||!isFinite(+b.y))return n+' 位置格式錯誤（要有 n、x、y）'}
   return ''}
 async function importExDraft(name){const it=(S.inbox||[]).find(x=>x.name===name&&x.state==='ok'&&x.xd);if(!it)return;const d=it.xd;
@@ -1099,7 +1127,7 @@ async function importExDraft(name){const it=(S.inbox||[]).find(x=>x.name===name&
     let id='e'+uid(),rev=1,no='',base=null,redo=null;
     if(x){id=x.id;if(w&&w.status==='draft'){redo=w;base=w;rev=w.rev;no=w.no||''}else{base=e;rev=Math.max(...Object.keys(x.revs).map(Number))+1;no=e?e.no:''}}
     const dir=await exDir(id,true);const fd=await subdir(dir,'files',true);
-    const r={app:'sop-explode',v:1,exId:id,rev,no,status:'pending',title:str(d.title||(fam+' '+model+' 爆炸圖'),200),family:base?base.family:fam,model:base?base.model:model,groups:[],
+    const r={app:'sop-explode',v:1,exId:id,rev,no,status:'pending',title:str(d.title||(fam+' '+model+' 爆炸圖'),200),family:base?base.family:fam,model:base?base.model:model,models:Array.isArray(d.models)?d.models.map(m=>str(m,60).trim()).filter(Boolean).slice(0,50):(base&&Array.isArray(base.models)?base.models:[]),groups:[],
       kits:Array.isArray(d.kits)?d.kits.slice(0,20).map(k=>({name:str(k&&k.name,120),no:str(k&&k.no,60)})):[],
       author:str(d.author||'數位員工（Claude）',60),source:str(d.source,500),reason:str(d.reason||(redo?redo.reason||'':base?'改版':'新制定'),300),createdAt:nowIso(),submittedAt:nowIso(),draftFrom:it.name,rejectHist:redo&&Array.isArray(redo.rejectHist)?redo.rejectHist:[]};
     if(d.pdf){const pf=typeof d.pdf==='string'?{file:d.pdf}:d.pdf;const buf=await(await(await it.h.getFileHandle(pf.file)).getFile()).arrayBuffer();
@@ -1109,7 +1137,7 @@ async function importExDraft(name){const it=(S.inbox||[]).find(x=>x.name===name&
       const fn=(await sha256hex(buf)).slice(0,20)+(/\.png$/i.test(g.img)?'.png':'.jpg');await writeFile(fd,fn,new Blob([buf]));
       r.groups.push({id:uid(),code:String(g.code),name:str(g.name||g.code,120),img:fn,w:bmp.width,h:bmp.height,
         balloons:(g.balloons||[]).map(b=>({n:str(b.n,10).trim(),x:Math.round(+b.x),y:Math.round(+b.y)})),
-        rows:(g.rows||[]).map(w=>({id:uid(),pos:str(w.pos,10).trim(),en:str(w.en,200),zh:str(w.zh,200),qty:str(w.qty,20),pn:str(w.pn,40),note:str(w.note,300),tags:Array.isArray(w.tags)?w.tags.filter(t=>EXP_TAG[t]):[]}))})}
+        rows:(g.rows||[]).map(w=>({id:uid(),pos:str(w.pos,10).trim(),en:str(w.en,200),zh:str(w.zh,200),qty:str(w.qty,20),pn:str(w.pn,40),note:str(w.note,300),models:Array.isArray(w.models)?w.models.map(m=>str(m,60).trim()).filter(Boolean).slice(0,50):[],tags:Array.isArray(w.tags)?w.tags.filter(t=>EXP_TAG[t]):[]}))})}
     await saveEx(r);
     await writeJSON(it.h,'_imported.json',{app:'sop-draft-imported',exId:id,rev,no,at:nowIso()});
     it.state='done';it.done={no,at:nowIso()};toast('已匯入成待核准');S.view='approve';render()})}
@@ -1181,13 +1209,15 @@ document.addEventListener('click',async e=>{
     case 'srup':case 'srdn':{const i=+t.dataset.i,k=a==='srup'?i-1:i+1;const L=S.spEd.rows;[L[i],L[k]]=[L[k],L[i]];spMark();return render()}
     case 'srpaste':return spPaste();
     /* v0.4.0 爆炸圖 */
-    case 'exfam':S.view='ex';S.exFam=S.exFam.toLowerCase()===String(t.dataset.f).toLowerCase()?'':t.dataset.f;S.exRev=0;S.exQ='';S.exF='';S.exSel='';return render();
-    case 'exbook':S.view='ex';S.exBook=t.dataset.id;S.exGrp='';S.exRev=0;S.exQ='';S.exF='';S.exSel='';return render();
-    case 'exgrp':S.exGrp=t.dataset.id;S.exQ='';S.exF='';S.exSel='';return render();
-    case 'exgo':{const x=S.exps[t.dataset.id];if(!x)return;const r=cur(x);S.view='ex';S.exFam=r.family;S.exBook=x.id;S.exGrp='';S.exRev=0;S.exQ='';S.exF='';S.exSel='';return render()}
-    case 'exb':if(window.__exDragged&&Date.now()-window.__exDragged<200)return;return exSelect(t.dataset.n,false);
-    case 'exr':return exSelect(t.dataset.p,true);
-    case 'exf':S.exF=S.exF===t.dataset.v?'':t.dataset.v;S.exSel='';return render();
+    case 'exfam':S.exModel='';S.exPop='';S.view='ex';S.exFam=S.exFam.toLowerCase()===String(t.dataset.f).toLowerCase()?'':t.dataset.f;S.exRev=0;S.exQ='';S.exF='';S.exSel='';return render();
+    case 'exbook':S.view='ex';S.exBook=t.dataset.id;if(t.dataset.m)S.exModel=t.dataset.m;S.exGrp='';S.exPop='';S.exRev=0;S.exQ='';S.exF='';S.exSel='';return render();
+    case 'exgrp':S.exPop='';S.exGrp=t.dataset.id;S.exQ='';S.exF='';S.exSel='';return render();
+    case 'exgo':{const x=S.exps[t.dataset.id];if(!x)return;const r=cur(x);S.exModel='';S.exPop='';S.view='ex';S.exFam=r.family;S.exBook=x.id;S.exGrp='';S.exRev=0;S.exQ='';S.exF='';S.exSel='';return render()}
+    case 'exb':if(window.__exDragged&&Date.now()-window.__exDragged<200)return;return exSelect(t.dataset.n,false,true,[+t.getAttribute('cx'),+t.getAttribute('cy')]);
+    case 'expopx':return exHidePop();
+    case 'exmodel':S.view='ex';S.exModel=t.dataset.m;if(S.exBook!==t.dataset.id){S.exBook=t.dataset.id;S.exGrp=''}S.exRev=0;S.exQ='';S.exF='';S.exSel='';S.exPop='';return render();
+    case 'exr':return exSelect(t.dataset.p,true,true);
+    case 'exf':S.exF=S.exF===t.dataset.v?'':t.dataset.v;S.exSel='';S.exPop='';return render();
     case 'exz':return t.dataset.v==='fit'?exFit():exZoom(t.dataset.v==='in'?1.3:1/1.3);
     case 'exjump':return exJump(t.dataset.c,t.dataset.p);
     case 'expdf':{const u=await exURL(t.dataset.id,t.dataset.f);if(!u){alert('讀不到原始 PDF');return}const w=window.open(u,'_blank');if(!w){const l=document.createElement('a');l.href=u;l.download=String(t.dataset.n||'備品手冊').replace(/[\\/:*?"<>|]/g,'_')+'.pdf';document.body.appendChild(l);l.click();l.remove()}return}
@@ -1217,9 +1247,9 @@ document.addEventListener('compositionend',e=>{if(e.target.id==='q'||e.target.id
 document.addEventListener('input',e=>{const el=e.target;
   if(el.id==='q'||el.id==='spq'||el.id==='exq'){if(e.isComposing)return;qInput(el);return}
   if(S.view==='exedit'&&S.exEd){const r=S.exEd;
-    if(el.dataset.xk){r[el.dataset.xk]=el.value;exMark();return}
+    if(el.dataset.xk){if(el.dataset.xk==='modelsTxt')r.models=exSplitM(el.value);else r[el.dataset.xk]=el.value;exMark();return}
     if(el.dataset.xg!==undefined){r.groups[+el.dataset.xg][el.dataset.f]=el.value;exMark();return}
-    if(el.dataset.xr!==undefined){r.groups[+el.dataset.xr].rows[+el.dataset.i][el.dataset.f]=el.value;exMark();return}
+    if(el.dataset.xr!==undefined){const w=r.groups[+el.dataset.xr].rows[+el.dataset.i];if(el.dataset.f==='modelsTxt')w.models=exSplitM(el.value);else w[el.dataset.f]=el.value;exMark();return}
     if(el.dataset.xt!==undefined){const w=r.groups[+el.dataset.xt].rows[+el.dataset.i];const t2=el.dataset.t;w.tags=exTags(w).filter(x=>x!==t2);if(el.checked)w.tags.push(t2);exMark();return}
     return}
   if(el.dataset.note!==undefined){const r=curRev();if(!r)return;setNote(r,+el.dataset.note,el.value);const c=$('#ncount');if(c)c.textContent=Object.keys(notesOf(r)).length;return}
@@ -1232,9 +1262,10 @@ document.addEventListener('input',e=>{const el=e.target;
   if(el.dataset.k){if(el.dataset.k==='modelsTxt')S.ed._modelsTxt=el.value;else S.ed[el.dataset.k]=el.value;edMark();if(el.dataset.k==='family'){S.ed.models=[];render()}return}
   if(el.dataset.s!==undefined){S.ed.steps[+el.dataset.s][el.dataset.f]=el.value;edMark();return}
   if(el.dataset.m!==undefined){const m=el.dataset.m;S.ed.models=(S.ed.models||[]).filter(x=>x!==m);if(el.checked)S.ed.models.push(m);edMark()}});
-document.addEventListener('change',e=>{if(e.target.id==='model'){S.model=e.target.value;render()}if(e.target.id==='spmodel'){S.spModel=e.target.value;S.spHl='';render()}});
+document.addEventListener('change',e=>{if(e.target.id==='exmsel'){S.exModel=e.target.value;S.exSel='';S.exPop='';render();return}if(e.target.id==='model'){S.model=e.target.value;render()}if(e.target.id==='spmodel'){S.spModel=e.target.value;S.spHl='';render()}});
 document.addEventListener('keydown',e=>{
   if($('#sm')){if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();$('#sm [data-a="smnext"]').click()}if(e.key==='ArrowLeft'){const b=$('#sm [data-a="smprev"]');if(!b.disabled)b.click()}if(e.key==='Escape')closeSM();return}
+  if(e.key==='Escape'&&S.exPop&&!document.querySelector('.mask'))exHidePop();
   if(e.key==='Escape'){const m=document.querySelector('.mask');if(m&&(m.id==='lb'||m.id==='lbi'))m.remove()}});
 window.addEventListener('resize',()=>{if(S.view==='ex')exApply()});
 window.addEventListener('beforeunload',e=>{if((S.view==='edit'&&S.edDirty)||(S.view==='spedit'&&S.spDirty)||(S.view==='exedit'&&S.exDirty)){e.preventDefault();e.returnValue=''}});
