@@ -1087,7 +1087,7 @@ function exCanNote(r){return S.admin&&!S.ro&&r&&r.status==='pending'&&!S.exRev}
 function exNoteBox(g,p){const r=exCurRev();if(exCanNote(r))return `<div class="exnote"><textarea data-xn="${esc(g.id+'|'+p)}" rows="2" placeholder="💬 修改意見（退回時一起存）">${esc(exNotesOf(r)[g.id+'|'+p]||'')}</textarea></div>`;
   const n=S.admin&&r&&r.status==='draft'?exNoteFor(g,p):'';return n?`<div class="note" style="margin:4px 0 0">💬 退回意見：${esc(n)}</div>`:''}
 function exNotesList(r){const nt=exNotesOf(r);return Object.keys(nt).map(k=>{const i=k.indexOf('|');const gid=k.slice(0,i),pos=k.slice(i+1);const g=(r.groups||[]).find(g=>g.id===gid);if(!g)return null;
-  const w=(g.rows||[]).find(w=>String(w.pos)===pos);return {gid,code:g.code,gname:g.name||g.code,pos,text:w?String(w.zh||w.en||'').slice(0,80):'（零件表沒有這個編號）',note:nt[k]}}).filter(Boolean)
+  const w=(g.rows||[]).find(w=>String(w.pos)===pos);return {gid,code:g.code,gname:g.name||g.code,pos,text:w?String(w.zh||w.en||'').slice(0,80):'零件表沒有這個編號',note:nt[k]}}).filter(Boolean)
   .sort((a,b)=>a.code.localeCompare(b.code)||(parseInt(a.pos)||0)-(parseInt(b.pos)||0)||a.pos.localeCompare(b.pos))}
 function exNotesText(r){const L=['爆炸圖退回意見','爆炸圖：'+(r.no||'（未編號）')+' '+r.title+' '+revTxt(r.rev)+'（exId '+r.exId+'；'+r.family+'／'+r.model+'）','退回原因：'+(r.rejectNote||'')];
   for(const n of r.rowNotes||[])L.push(n.code+' 編號 '+n.pos+'（'+n.text+'）：'+n.note);
