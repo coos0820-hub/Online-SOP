@@ -128,6 +128,7 @@ table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}th,td{b
 #expos .pi{padding:4px 8px;cursor:pointer;font-size:13px;border-bottom:1px solid #eef1f5}#expos .pi.on{background:#123a63;color:#fff}#expos .stage{cursor:crosshair}
 #expos circle{fill:#2563eb22;stroke:#2563eb;stroke-width:5}#expos circle.sel{stroke:#e11d48;fill:#e11d4833;stroke-width:8}#expos circle.pk{stroke:#f59e0b;fill:#f59e0b55;stroke-width:10}#sm .sref{color:#93c5fd}
 .files{display:flex;flex-wrap:wrap;gap:12px}
+.sppin{position:sticky;top:-16px;z-index:6;background:#fff;border:2px solid #2563eb;border-radius:10px;padding:8px 12px;margin-bottom:12px;box-shadow:0 4px 10px #0002}.sppin .pins{display:flex;gap:10px;margin-top:4px}.sppin .pic{flex:1;min-width:0;height:34vh;background:#fff}.sppin .pic img{object-fit:contain}.fcard .btn.on{background:#2563eb;color:#fff}
 .fcard{border:1px solid #d5dbe3;border-radius:8px;background:#f8fafc;padding:8px;width:230px;font-size:13px}
 .fcard .pic{height:150px;width:100%;background:#fff}.fcard .pic img{object-fit:contain}
 .fcard .pdf{height:150px;display:flex;align-items:center;justify-content:center;background:#fee2e2;color:#991b1b;font-size:30px;font-weight:700;border-radius:6px}
@@ -151,7 +152,7 @@ body.exfocus .exdraw{border-radius:0;border:0}body.exfocus .exlist{border-radius
 <div id="app"></div>
 <script>
 'use strict';
-const APPVER='v0.4.3';
+const APPVER='v0.4.4';
 document.getElementById('ver').textContent=APPVER;
 const PROCS=[['10','拆解檢查'],['20','噴砂清洗'],['30','檢整組裝'],['40','噴漆塗層'],['50','性能測試']];
 const DEF_FAMILIES=["R5","Mink","COBRA","Seco","Dolphin","Panda","Puma","Samos","Fossa","Huckepack","其他品牌"];
@@ -729,8 +730,11 @@ const REF_RE=/\{規格[:：]\s*([A-Za-z0-9]{1,8}-\d{2,3})\s*\}/g;
 function specRow(code,any){code=String(code).toLowerCase();for(const x of Object.values(S.specs)){const r=any?cur(x):effective(x);if(!r)continue;const w=(r.rows||[]).find(w=>String(w.code).toLowerCase()===code);if(w)return{w,r}}return null}
 function withRefs(t){return withExRefs(t).replace(REF_RE,(m,c)=>{const f=specRow(c);if(!f)return `<span class="sref" style="color:#b45309;text-decoration:none">📐 ${c}（規格表尚未生效）</span>`;const w=f.w;
   return `<a class="sref" data-a="spjump" data-c="${esc(w.code)}" title="開啟規格表">📐 ${esc(w.code)} ${esc(w.item)}：${esc(w.val)}${w.tol?' '+esc(w.tol):''}${w.unit?' '+esc(w.unit):''}</a>`})}
-function mOk(ms){return !S.spModel||!Array.isArray(ms)||!ms.length||ms.some(v=>String(v).toLowerCase()===S.spModel.toLowerCase())}
-function splitModels(t){return [...new Set(String(t||'').split(/[,，、;；\s]+/).map(x=>x.trim()).filter(Boolean))].slice(0,50)}
+function mKeys(m){const k=String(m).toUpperCase().replace(/\s+/g,'');const x=k.match(/^(.*\d)([A-Z])((?:\/[A-Z])+)$/);return x?[x[2],...x[3].slice(1).split('/')].map(c=>x[1]+c):[k]}
+function mOk(ms){if(!S.spModel||!Array.isArray(ms)||!ms.length)return true;const q=mKeys(S.spModel);return ms.some(v=>mKeys(v).some(k=>q.includes(k)))}
+function spModelList(r){const out=modelsOf(r.family);const has=new Set(out.map(m=>mKeys(m).join()));for(const w of [...(r.rows||[]),...(r.files||[])])for(const m of w.models||[]){const k=mKeys(m).join();if(!has.has(k)){has.add(k);out.push(m)}}return out}
+function spPinHtml(x,files){const L=files.filter(f=>f.pin&&f.type==='img');if(!L.length)return '';
+  return `<div class="sppin"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>📌 ${L.map(f=>esc(f.name)).join('、')}</b><button class="btn s o" data-a="sppinmin">${S.spPinMin?'展開 ▾':'收起 ▴'}</button></div>${S.spPinMin?'':`<div class="pins">${L.map(f=>`<div class="pic" style="cursor:zoom-in" title="點圖放大" data-a="spopen" data-sid="${esc(x.id)}" data-f="${esc(f.file)}" data-t="img"><img data-sp="${esc(x.id)}" data-f="${esc(f.file)}" alt=""></div>`).join('')}</div>`}</div>`}
 function specView(){const fams=families();
   const nav=`<input id="spq" placeholder="🔍 搜尋規格（項目、數值、編號）" value="${esc(S.spQ)}">`+fams.map(f=>{const x=specFor(f),r=x&&cur(x);const n=r?(r.rows||[]).length:0,nf=r?(r.files||[]).length:0;
      return `<div class="mk ${S.spFam===f&&!S.spQ.trim()?'on':''}" data-a="spfam" data-f="${esc(f)}"><span>${esc(f)}</span><span class="hint">${r?(S.admin&&r.status!=='effective'?`<span class="st ${esc(r.status)}">${esc(STLBL[r.status]||r.status)}</span> `:'')+n+' 項'+(nf?'・'+nf+' 圖':''):'—'}</span></div>`}).join('');
@@ -746,7 +750,7 @@ function spSearchHtml(){const q=S.spQ.trim().toLowerCase();const out=[];
   return `<div class="card"><h2>🔍 規格搜尋「${esc(S.spQ.trim())}」（${out.length}）</h2>${out.length?`<table><tr><th>機種</th><th>編號</th><th>分類</th><th>項目</th><th>規格值</th><th>公差</th><th>單位</th><th>適用型號</th></tr>${out.slice(0,300).map(({r,w})=>`<tr data-a="spjump" data-c="${esc(w.code)}" style="cursor:pointer"><td>${esc(r.family)}</td><td>${esc(w.code)}</td><td>${esc(w.cat)}</td><td>${esc(w.item)}</td><td><b>${esc(w.val)}</b></td><td>${esc(w.tol)}</td><td>${esc(w.unit)}</td><td>${w.models&&w.models.length?w.models.map(esc).join('、'):'全部'}</td></tr>`).join('')}</table>`:'<p class="hint">找不到。</p>'}</div>`}
 function fileCard(sid,f,j,ed){
   const pv=f.type==='pdf'?`<div class="pdf">PDF</div>`:`<div class="pic" ${ed?'':`data-a="spopen" data-sid="${esc(sid)}" data-f="${esc(f.file)}" data-t="img"`}><img data-sp="${esc(sid)}" data-f="${esc(f.file)}" ${f._blob?`data-blob="${f._blob}"`:''} alt=""></div>`;
-  if(ed)return `<div class="fcard">${pv}<input data-sf="${j}" data-f="name" value="${esc(f.name)}" placeholder="名稱"><input data-sf="${j}" data-f="cat" value="${esc(f.cat)}" placeholder="分類（例：外形圖、剖面圖、零件表）"><input data-sf="${j}" data-f="modelsTxt" value="${esc((f.models||[]).join(', '))}" placeholder="適用型號（留白＝全部）"><input data-sf="${j}" data-f="note" value="${esc(f.note)}" placeholder="說明"><div class="row" style="justify-content:space-between;margin-top:4px"><span class="hint">${f.type==='pdf'?'PDF':'圖片'}${f.size?'・'+Math.max(1,Math.round(f.size/1024))+' KB':''}</span><button class="btn s r" data-a="sfdel" data-j="${j}">✕ 移除</button></div></div>`;
+  if(ed)return `<div class="fcard">${pv}<input data-sf="${j}" data-f="name" value="${esc(f.name)}" placeholder="名稱"><input data-sf="${j}" data-f="cat" value="${esc(f.cat)}" placeholder="分類（例：外形圖、剖面圖、零件表）"><input data-sf="${j}" data-f="modelsTxt" value="${esc((f.models||[]).join(', '))}" placeholder="適用型號（留白＝全部）"><input data-sf="${j}" data-f="note" value="${esc(f.note)}" placeholder="說明"><div class="row" style="justify-content:space-between;margin-top:4px"><span class="hint">${f.type==='pdf'?'PDF':'圖片'}${f.size?'・'+Math.max(1,Math.round(f.size/1024))+' KB':''}</span><span>${f.type==='pdf'?'':`<button class="btn s ${f.pin?'on':'o'}" data-a="sfpin" data-j="${j}" title="固定在規格值上方，捲動時一直看得到">📌 ${f.pin?'已置頂':'置頂'}</button> `}<button class="btn s r" data-a="sfdel" data-j="${j}">✕ 移除</button></span></div></div>`;
   return `<div class="fcard">${pv}<div style="margin-top:4px"><b>${esc(f.name)}</b>${f.cat?` <span class="tag blue">${esc(f.cat)}</span>`:''}</div><div class="hint">${f.models&&f.models.length?'適用 '+f.models.map(esc).join('、'):'全部型號'}${f.note?'・'+esc(f.note):''}</div>
    <div class="row" style="justify-content:flex-start;margin-top:4px"><button class="btn s" data-a="spopen" data-sid="${esc(sid)}" data-f="${esc(f.file)}" data-t="${f.type==='pdf'?'pdf':'img'}">${f.type==='pdf'?'開啟':'放大'}</button> <button class="btn s o" data-a="spdl" data-sid="${esc(sid)}" data-f="${esc(f.file)}" data-n="${esc(f.name)}">⬇ 下載</button></div></div>`}
 function specHtml(x,r){const wk=working(x);const old=S.spRev&&r.status==='obsolete';
@@ -756,7 +760,7 @@ function specHtml(x,r){const wk=working(x);const old=S.spRev&&r.status==='obsole
     if(r.status==='pending')acts+=`<button class="btn g" data-a="spapprove" data-id="${esc(x.id)}" ${canWrite()?'':'disabled'}>核准發佈</button> <button class="btn r" data-a="spreject" data-id="${esc(x.id)}" ${canWrite()?'':'disabled'}>退回</button> `;
     if(r.status==='effective'&&!wk)acts+=`<button class="btn" data-a="sprevise" ${canWrite()&&!x.bad.length?'':'disabled'}>📝 改版</button> `}
   acts+=`<button class="btn o" data-a="sphist">修訂紀錄</button>`;
-  const ms=modelsOf(r.family);const rows=(r.rows||[]).filter(w=>mOk(w.models));const files=(r.files||[]).filter(f=>mOk(f.models));
+  const ms=spModelList(r);const rows=(r.rows||[]).filter(w=>mOk(w.models));const files=(r.files||[]).filter(f=>mOk(f.models));
   const cats=[...new Set(rows.map(w=>w.cat||'其他'))];
   return `${old?`<div class="bar" style="border-radius:8px;margin-bottom:10px">這是已廢止的舊版（${revTxt(r.rev)}），不是目前的生效版本。<button class="btn s o" data-a="spcur">回到目前版本</button></div>`:''}
   ${r.status==='draft'&&r.rejectNote?`<div class="bar err" style="border-radius:8px;margin-bottom:10px">退回原因：${esc(r.rejectNote)}</div>`:''}
@@ -764,7 +768,8 @@ function specHtml(x,r){const wk=working(x);const old=S.spRev&&r.status==='obsole
   <div class="meta"><span>文件編號 <b>${esc(r.no||'（核准時編號）')}</b></span><span>版次 <b>${revTxt(r.rev)}</b></span>${r.effDate?`<span>生效 ${esc(r.effDate)}</span>`:''}<span>作成 ${esc(r.author||'')}</span>${r.approvedBy?`<span>核准 ${esc(r.approvedBy)}</span>`:''}<span>規格 ${(r.rows||[]).length} 項・圖面 ${(r.files||[]).length} 份</span></div>
   ${r.source?`<div class="hint" style="margin-top:4px">來源：${esc(r.source)}</div>`:''}</div><div>${acts}</div></div>
   <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><select id="spmodel" style="max-width:240px;padding:5px 8px;border:1px solid #c5ced9;border-radius:6px"><option value="">型號：全部</option>${ms.map(m=>`<option ${m===S.spModel?'selected':''}>${esc(m)}</option>`).join('')}${S.spModel&&!ms.includes(S.spModel)?`<option selected>${esc(S.spModel)}</option>`:''}</select>${S.admin?`<span class="hint">SOP 步驟寫 {規格:${esc(famCode(r.family))}-01} 會帶出生效版的數值</span>`:''}</div></div>
-  <div class="card"><h3 style="margin:0 0 6px">📏 規格值</h3>${rows.length?cats.map(c=>`<h4 style="margin:12px 0 4px;color:#123a63">${esc(c)}</h4><table><tr><th style="width:90px">編號</th><th>項目</th><th>規格值</th><th>公差</th><th>單位</th><th>適用型號</th><th>來源</th><th>備註</th></tr>${rows.filter(w=>(w.cat||'其他')===c).map(w=>`<tr id="sp-${esc(w.code)}" class="${S.spHl===w.code?'hl':''}"><td>${esc(w.code)}</td><td>${esc(w.item)}</td><td><b>${esc(w.val)}</b></td><td>${esc(w.tol)}</td><td>${esc(w.unit)}</td><td>${w.models&&w.models.length?w.models.map(esc).join('、'):'全部'}</td><td class="hint">${esc(w.src)}</td><td>${esc(w.note)}</td></tr>`).join('')}</table>`).join(''):'<p class="hint">還沒有規格值。</p>'}</div>
+  ${spPinHtml(x,files)}
+  <div class="card"><h3 style="margin:0 0 6px">📏 規格值</h3>${rows.length?cats.map(c=>`<h4 style="margin:12px 0 4px;color:#123a63">${esc(c)}</h4><table><tr><th style="width:90px">編號</th><th>項目</th><th>規格值</th><th>公差</th><th>單位</th><th>適用型號</th><th>來源</th><th>備註</th></tr>${rows.filter(w=>(w.cat||'其他')===c).map(w=>`<tr id="sp-${esc(w.code)}" class="${S.spHl===w.code?'hl':''}"><td>${esc(w.code)}</td><td>${esc(w.item)}</td><td><b>${esc(w.val)}</b></td><td>${esc(w.tol)}</td><td>${esc(w.unit)}</td><td>${w.models&&w.models.length?w.models.map(esc).join('、'):'全部'}</td><td class="hint">${esc(w.src)}</td><td>${esc(w.note)}</td></tr>`).join('')}</table>`).join(''):`<p class="hint">${S.spModel&&(r.rows||[]).length?'沒有「'+esc(S.spModel)+'」的規格值。':'還沒有規格值。'}</p>`}</div>
   <div class="card"><h3 style="margin:0 0 8px">📄 圖面</h3>${files.length?`<div class="files">${files.map(f=>fileCard(x.id,f)).join('')}</div><p class="hint">PDF 按「開啟」在新分頁看；如果瀏覽器擋下，按「⬇ 下載」後從下載列開啟。</p>`:'<p class="hint">還沒有圖面。</p>'}</div>`}
 async function spOpen(sid,file,t){const u=await specURL(sid,file);if(!u){alert('讀不到這個檔案：'+file);return}
   if(t==='pdf'){const w=window.open(u,'_blank');if(!w)alert('瀏覽器擋下了新分頁，請改按「⬇ 下載」。');return}
@@ -819,7 +824,7 @@ async function spEdSave(){const r=S.spEd;if(!String(r.title).trim()){alert('名�
 async function spPaste(){const v=await dialog(`<h3>從 Excel 貼上多列</h3><p class="hint">在 Excel 選好欄位複製後貼在下面，欄位順序：<b>分類、項目、規格值、公差、單位、適用型號、來源、備註</b>（後面的可以省略；第一列是標題會自動略過）。</p><textarea id="xl" rows="10" style="width:720px;font-family:monospace"></textarea>`,m=>m.querySelector('#xl').value||false,'加入');
   if(!v)return;const r=S.spEd;let n=0;
   for(const line of String(v).split(/\r?\n/)){if(!line.trim())continue;const c=line.split('\t').map(x=>x.trim());if(n===0&&/^分類$/.test(c[0]))continue;if(!c[1]&&!c[2])continue;
-    r.rows.push({id:uid(),code:nextCode(r),cat:c[0]||'',item:c[1]||'',val:c[2]||'',tol:c[3]||'',unit:c[4]||'',models:splitModels(c[5]),src:c[6]||'',note:c[7]||''});n++}
+    r.rows.push({id:uid(),code:nextCode(r),cat:c[0]||'',item:c[1]||'',val:c[2]||'',tol:c[3]||'',unit:c[4]||'',models:exSplitM(c[5]),src:c[6]||'',note:c[7]||''});n++}
   toast('已加入 '+n+' 列');if(n){spMark();render()}}
 async function spSubmit(){const r=spCurRev();if(!(r.rows||[]).length&&!(r.files||[]).length){alert('至少要有 1 項規格或 1 份圖面才能送審。');return}
   await guard(async()=>{await saveSpec(Object.assign({},r,{status:'pending',submittedAt:nowIso(),rejectNote:''}));toast('已送審');render()})}
@@ -839,7 +844,7 @@ async function spApprove(id){const x=S.specs[id],r=working(x);if(!r||r.status!==
     toast('已核准：'+no+' '+revTxt(r.rev));render()})}
 async function spReject(id){const x=S.specs[id],r=working(x);if(!r||r.status!=='pending')return;
   const v=await dialog(`<h3>退回規格表</h3><p>${esc(r.title)} ${revTxt(r.rev)}</p><label>退回原因（寫清楚哪一項要怎麼改，必填）</label><textarea id="rj" rows="5"></textarea>`,m=>m.querySelector('#rj').value.trim()||false,'退回');
-  if(!v)return;await guard(async()=>{const snap={rev:r.rev,rows:(r.rows||[]).map(w=>({...w})),files:(r.files||[]).map(f=>({file:f.file,name:f.name}))};
+  if(!v)return;await guard(async()=>{const snap={rev:r.rev,rows:(r.rows||[]).map(w=>({...w})),files:(r.files||[]).map(f=>({file:f.file,name:f.name,...(f.pin?{pin:true}:{})}))};
     await saveSpec(Object.assign({},r,{status:'draft',rejectNote:v,rejectedAt:nowIso(),rejectHist:[...(Array.isArray(r.rejectHist)?r.rejectHist:[]),{at:nowIso(),note:v,snap}].slice(-10)}));toast('已退回');render()})}
 function spHist(){const x=specFor(S.spFam);if(!x)return;const list=revs(x).filter(r=>S.admin||r.status==='effective'||r.status==='obsolete');
   const m=document.createElement('div');m.className='mask';m.innerHTML=`<div class="dlg" style="min-width:640px"><h3>修訂紀錄：${esc(S.spFam)} 規格表</h3><table><tr><th>版次</th><th>狀態</th><th>修訂原因</th><th>作成</th><th>核准</th><th>生效日</th><th></th></tr>${list.reverse().map(r=>`<tr><td>${revTxt(r.rev)}</td><td><span class="st ${esc(r.status)}">${esc(STLBL[r.status]||r.status)}</span></td><td>${esc(r.reason||'')}${r.rejectNote?'<div class="hint">退回：'+esc(r.rejectNote)+'</div>':''}</td><td>${esc(r.author||'')}</td><td>${esc(r.approvedBy||'')}${r.approvedAt?'<div class="hint">'+esc(String(r.approvedAt).slice(0,10))+'</div>':''}</td><td>${esc(r.effDate||'')}</td><td>${r.status==='void'?'':`<button class="btn s o" data-r="${r.rev}">查看</button>`}</td></tr>`).join('')}</table>${x.bad.length?`<p class="hint">另有 ${x.bad.length} 個版本檔讀不到：${x.bad.map(esc).join('、')}</p>`:''}<div class="row"><button class="btn o" data-x="c">關閉</button></div></div>`;
@@ -852,6 +857,7 @@ function specDiff(a,b){if(!a)return `<p class="hint">新制定：規格 ${(b.row
   for(const [k,x] of A)if(!B.has(k))o.push(`<div><b>${esc(x.code)}</b>：<span class="del">刪除「${esc(x.item)}」</span></div>`);
   const fa=new Set((a.files||[]).map(f=>f.file)),fb=new Set((b.files||[]).map(f=>f.file));
   for(const f of b.files||[])if(!fa.has(f.file))o.push(`<div><b>圖面</b>：<span class="add">新增「${esc(f.name)}」</span></div>`);
+  for(const f of b.files||[]){const z=(a.files||[]).find(y=>y.file===f.file);if(!!f.pin!==!!(z&&z.pin))o.push(`<div><b>圖面「${esc(f.name)}」</b>：<span class="${f.pin?'add':'del'}">${f.pin?'設為置頂':'取消置頂'}</span></div>`)}
   for(const f of a.files||[])if(!fb.has(f.file))o.push(`<div><b>圖面</b>：<span class="del">移除「${esc(f.name)}」</span></div>`);
   return o.length?o.join(''):'<p class="hint">內容沒有差異。</p>'}
 function specPendHtml(){const L=Object.values(S.specs).filter(x=>working(x)?.status==='pending');
@@ -886,14 +892,14 @@ async function importSpecDraft(name){const it=(S.inbox||[]).find(x=>x.name===nam
     const r={app:'sop-spec',v:1,specId:id,rev,no,status:'pending',title:str(d.title||(base?base.title:fam+' 規格表'),200),family:base?base.family:fam,rows:[],files:[],codeSeq:base?base.codeSeq||0:0,
       author:str(d.author||'數位員工（Claude）',60),source:str(d.source,500),reason:str(d.reason||(redo?redo.reason||'':base?'改版':'新制定'),300),createdAt:nowIso(),submittedAt:nowIso(),draftFrom:it.name,rejectHist:redo&&Array.isArray(redo.rejectHist)?redo.rejectHist:[]};
     r.codeSeq=Math.max(r.codeSeq,...(base?base.rows||[]:[]).map(z=>codeNum(z.code)),...(d.rows||[]).map(z=>CODE_RE.test(String(z.code||''))?codeNum(z.code):0));
-    for(const z of d.rows||[])r.rows.push({id:uid(),code:CODE_RE.test(String(z.code||''))?String(z.code).toUpperCase():nextCode(r),cat:str(z.cat,60),item:str(z.item,200),val:str(z.val,120),tol:str(z.tol,80),unit:str(z.unit,30),models:Array.isArray(z.models)?z.models.map(m=>str(m,60).trim()).filter(Boolean).slice(0,50):splitModels(z.models),src:str(z.src,200),note:str(z.note,500)});
+    for(const z of d.rows||[])r.rows.push({id:uid(),code:CODE_RE.test(String(z.code||''))?String(z.code).toUpperCase():nextCode(r),cat:str(z.cat,60),item:str(z.item,200),val:str(z.val,120),tol:str(z.tol,80),unit:str(z.unit,30),models:Array.isArray(z.models)?z.models.map(m=>str(m,60).trim()).filter(Boolean).slice(0,50):exSplitM(z.models),src:str(z.src,200),note:str(z.note,500)});
     const dir=await spDir(id,true);
     if(d.keepFiles&&base)for(const f of base.files||[])r.files.push({...f});
     if((d.files||[]).length){const fd=await subdir(dir,'files',true);
       for(const f of d.files){const file=await(await it.h.getFileHandle(f.file)).getFile();const buf=await file.arrayBuffer();const isPdf=/\.pdf$/i.test(f.file);
         if(isPdf&&String.fromCharCode(...new Uint8Array(buf.slice(0,5)))!=='%PDF-')throw new Error('不是 PDF：'+f.file);
         const fn=(await sha256hex(buf)).slice(0,20)+(isPdf?'.pdf':/\.png$/i.test(f.file)?'.png':'.jpg');await writeFile(fd,fn,new Blob([buf]));
-        r.files.push({id:uid(),name:str(f.name||f.file.replace(/\.[a-z]+$/i,''),120),file:fn,type:isPdf?'pdf':'img',size:buf.byteLength,cat:str(f.cat,60),models:Array.isArray(f.models)?f.models.map(m=>str(m,60)).filter(Boolean):splitModels(f.models),note:str(f.note,300)})}}
+        r.files.push({id:uid(),name:str(f.name||f.file.replace(/\.[a-z]+$/i,''),120),file:fn,type:isPdf?'pdf':'img',size:buf.byteLength,cat:str(f.cat,60),models:Array.isArray(f.models)?f.models.map(m=>str(m,60)).filter(Boolean):exSplitM(f.models),note:str(f.note,300),...(f.pin===true&&!isPdf?{pin:true}:{})})}}
     await saveSpec(r);
     await writeJSON(it.h,'_imported.json',{app:'sop-draft-imported',specId:id,rev,no,at:nowIso()});
     it.state='done';it.done={no,at:nowIso()};toast('已匯入成待核准');S.view='approve';render()})}
@@ -1236,6 +1242,7 @@ document.addEventListener('click',async e=>{
     case 'dzpick':{const dz=t.closest('.dz');if(!dz)return;const inp=document.createElement('input');inp.type='file';inp.multiple=true;inp.accept=dz.dataset.dz==='spec'?'image/*,.pdf,application/pdf':'image/*';inp.onchange=()=>dzFiles(dz,inp.files);inp.click();return}
     case 'copynotes':return copyNotes();
     case 'spimp':return importSpecDraft(t.dataset.n);
+    case 'sppinmin':S.spPinMin=!S.spPinMin;return render();
     case 'spfam':S.view='spec';S.navC=true;S.spFam=t.dataset.f;S.spQ='';S.spRev=0;S.spHl='';S.spModel='';return render();
     case 'spgo':S.view='spec';S.spFam=t.dataset.f;S.spQ='';S.spRev=0;S.spHl='';return render();
     case 'spjump':return spJump(t.dataset.c);
@@ -1296,6 +1303,7 @@ document.addEventListener('click',async e=>{
     case 'exrdel':S.exEd.groups[+t.dataset.g].rows.splice(+t.dataset.i,1);exMark();return render();
     case 'expaste':return exPaste(+t.dataset.g);
     case 'expos':return exPosEditor(+t.dataset.g);
+    case 'sfpin':{const f=S.spEd.files[+t.dataset.j];if(f.pin)delete f.pin;else f.pin=true;spMark();return render()}
     case 'sfdel':if(!confirm('從規格表移除這份圖面？'))return;S.spEd.files.splice(+t.dataset.j,1);spMark();return render();
   }});
 function qInput(el){const pos=el.selectionStart,id=el.id;if(id==='exq'){S.exQ=el.value;S.exSel='';exRefresh();return}if(id==='q')S.q=el.value;else S.spQ=el.value;render();const q=document.getElementById(id);if(q){q.focus();q.setSelectionRange(pos,pos)}}
@@ -1312,8 +1320,8 @@ document.addEventListener('input',e=>{const el=e.target;
   if(el.dataset.note!==undefined){const r=curRev();if(!r)return;setNote(r,+el.dataset.note,el.value);const c=$('#ncount');if(c)c.textContent=Object.keys(notesOf(r)).length;return}
   if(S.view==='spedit'&&S.spEd){const r=S.spEd;
     if(el.dataset.sk){r[el.dataset.sk]=el.value;spMark();return}
-    if(el.dataset.sr!==undefined){const w=r.rows[+el.dataset.sr];if(el.dataset.f==='modelsTxt')w.models=splitModels(el.value);else w[el.dataset.f]=el.value;spMark();return}
-    if(el.dataset.sf!==undefined){const f=r.files[+el.dataset.sf];if(el.dataset.f==='modelsTxt')f.models=splitModels(el.value);else f[el.dataset.f]=el.value;spMark();return}
+    if(el.dataset.sr!==undefined){const w=r.rows[+el.dataset.sr];if(el.dataset.f==='modelsTxt')w.models=exSplitM(el.value);else w[el.dataset.f]=el.value;spMark();return}
+    if(el.dataset.sf!==undefined){const f=r.files[+el.dataset.sf];if(el.dataset.f==='modelsTxt')f.models=exSplitM(el.value);else f[el.dataset.f]=el.value;spMark();return}
     return}
   if(S.view!=='edit'||!S.ed)return;
   if(el.dataset.k){if(el.dataset.k==='modelsTxt')S.ed._modelsTxt=el.value;else S.ed[el.dataset.k]=el.value;edMark();if(el.dataset.k==='family'){S.ed.models=[];render()}return}
