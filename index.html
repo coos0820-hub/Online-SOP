@@ -152,7 +152,7 @@ body.exfocus .exdraw{border-radius:0;border:0}body.exfocus .exlist{border-radius
 <div id="app"></div>
 <script>
 'use strict';
-const APPVER='v0.4.4';
+const APPVER='v0.4.5';
 document.getElementById('ver').textContent=APPVER;
 const PROCS=[['10','拆解檢查'],['20','噴砂清洗'],['30','檢整組裝'],['40','噴漆塗層'],['50','性能測試']];
 const DEF_FAMILIES=["R5","Mink","COBRA","Seco","Dolphin","Panda","Puma","Samos","Fossa","Huckepack","其他品牌"];
@@ -319,7 +319,7 @@ function renderHdr(){
   let h='';
   if(S.root&&S.perm==='ok'&&!S.loading){
     if(S.admin){const pend=Object.values(S.docs).filter(d=>working(d)?.status==='pending').length+Object.values(S.specs).filter(x=>working(x)?.status==='pending').length+Object.values(S.exps).filter(x=>working(x)?.status==='pending').length;
-      h+=`<button class="pill" data-a="go" data-v="browse">檢視</button> <button class="pill" data-a="go" data-v="spec">📐 規格表</button> <button class="pill" data-a="go" data-v="ex">🧩 爆炸圖</button> <button class="pill" data-a="go" data-v="approve">✅ 待核准${pend?'（'+pend+'）':''}${inboxNew()?'・📥'+inboxNew():''}</button> <button class="pill" data-a="go" data-v="needs">📷 照片需求${needCount()?'（'+needCount()+'）':''}</button> <button class="pill" data-a="go" data-v="settings">⚙ 設定</button> <button class="pill" data-a="logout">🔑 管理者・登出</button>`}
+      h+=`<button class="pill" data-a="go" data-v="browse">📖 SOP</button> <button class="pill" data-a="go" data-v="spec">📐 規格表</button> <button class="pill" data-a="go" data-v="ex">🧩 爆炸圖</button> <button class="pill" data-a="go" data-v="approve">✅ 待核准${pend?'（'+pend+'）':''}${inboxNew()?'・📥'+inboxNew():''}</button> <button class="pill" data-a="go" data-v="needs">📷 照片需求${needCount()?'（'+needCount()+'）':''}</button> <button class="pill" data-a="go" data-v="settings">⚙ 設定</button> <button class="pill" data-a="logout">🔑 管理者・登出</button>`}
     else{h+=`<button class="pill" data-a="go" data-v="browse">📖 SOP</button> <button class="pill" data-a="go" data-v="spec">📐 規格表</button> <button class="pill" data-a="go" data-v="ex">🧩 爆炸圖</button>`;if(!S.ro)h+=` <button class="pill" data-a="login">🔑 管理者登入</button>`}
     h+=` <button class="pill" data-a="reload" title="重新讀取">⟳</button> <button class="pill" data-a="pick">📁 重新選擇資料夾</button>`}
   $('#hdr').innerHTML=h}
@@ -758,7 +758,7 @@ function specHtml(x,r){const wk=working(x);const old=S.spRev&&r.status==='obsole
   if(S.admin&&!S.ro&&!old){
     if(r.status==='draft')acts+=`<button class="btn" data-a="spedit" ${canWrite()?'':'disabled'}>✏ 編輯</button> <button class="btn g" data-a="spsubmit" ${canWrite()?'':'disabled'}>送審</button> <button class="btn o" data-a="spvoid" ${canWrite()?'':'disabled'}>捨棄草稿</button> `;
     if(r.status==='pending')acts+=`<button class="btn g" data-a="spapprove" data-id="${esc(x.id)}" ${canWrite()?'':'disabled'}>核准發佈</button> <button class="btn r" data-a="spreject" data-id="${esc(x.id)}" ${canWrite()?'':'disabled'}>退回</button> `;
-    if(r.status==='effective'&&!wk)acts+=`<button class="btn" data-a="sprevise" ${canWrite()&&!x.bad.length?'':'disabled'}>📝 改版</button> `}
+    if(r.status==='effective'&&!wk)acts+=`<button class="btn" data-a="sprevise" ${canWrite()&&!x.bad.length?'':'disabled'}>📝 改版</button> <button class="btn o" data-a="spvoidall" title="放錯機種或不再使用時，把整份規格表作廢" ${canWrite()&&!x.bad.length?'':'disabled'}>🗑 整份作廢</button> `}
   acts+=`<button class="btn o" data-a="sphist">修訂紀錄</button>`;
   const ms=spModelList(r);const rows=(r.rows||[]).filter(w=>mOk(w.models));const files=(r.files||[]).filter(f=>mOk(f.models));
   const cats=[...new Set(rows.map(w=>w.cat||'其他'))];
@@ -785,7 +785,7 @@ async function saveSpec(r){await ensureWrite();const d=await spDir(r.specId,true
 function codeNum(c){const m=String(c||'').match(/-(\d{2,3})$/);return m?+m[1]:0}
 function nextCode(r){r.codeSeq=Math.max(r.codeSeq||0,...(r.rows||[]).map(w=>codeNum(w.code)))+1;return famCode(r.family)+'-'+pad(r.codeSeq,2)}
 async function spNew(f){if(specFor(f)){S.spFam=f;render();return}
-  await guard(async()=>{const r={app:'sop-spec',v:1,specId:'s'+uid(),rev:1,no:'',status:'draft',title:f+' 規格表',family:f,rows:[],files:[],codeSeq:0,author:'管理者',source:'',reason:'新制定',createdAt:nowIso()};
+  await guard(async()=>{const r={app:'sop-spec',v:1,specId:'s'+uid(),rev:1,no:'',status:'draft',title:f+' 規格表',family:f,rows:[],files:[],codeSeq:famSeq(f),author:'管理者',source:'',reason:'新制定',createdAt:nowIso()};
     await saveSpec(r);S.spFam=f;spStartEdit(r)})}
 function spStartEdit(r){S.spEd=JSON.parse(JSON.stringify(r));S.spEd.rows=S.spEd.rows||[];S.spEd.files=S.spEd.files||[];S.spDirty=false;S.view='spedit';render()}
 function spMark(){S.spDirty=true;const d=$('#dirty');if(d)d.textContent='● 尚未儲存'}
@@ -830,6 +830,21 @@ async function spSubmit(){const r=spCurRev();if(!(r.rows||[]).length&&!(r.files|
   await guard(async()=>{await saveSpec(Object.assign({},r,{status:'pending',submittedAt:nowIso(),rejectNote:''}));toast('已送審');render()})}
 async function spVoid(){const r=spCurRev();const ok=await dialog(`<h3>捨棄草稿</h3><p>${esc(r.title)} ${revTxt(r.rev)} 會標示為「已捨棄」（檔案保留）。</p>`,()=>true,'捨棄');if(!ok)return;
   await guard(async()=>{await saveSpec(Object.assign({},r,{status:'void'}));S.spRev=0;render()})}
+/* v0.4.5 整份作廢（放錯機種）：所有版次標示 void，檔案保留；生效版最後寫，中途失敗時現場仍看得到原本的 */
+function spUsedBy(e){const c=new Set((e.rows||[]).map(w=>String(w.code).toLowerCase()));const o=[];
+  for(const d of Object.values(S.docs))for(const r of [effective(d),working(d)]){if(!r)continue;const hit=[...JSON.stringify(r.steps||[]).matchAll(REF_RE)].some(m=>c.has(m[1].toLowerCase()));if(hit)o.push((r.no||'（未編號）')+' '+r.title+' '+revTxt(r.rev))}
+  return o}
+function famSeq(f){f=String(f||'').toLowerCase();return Math.max(0,...Object.values(S.specs).flatMap(revs).filter(r=>String(r.family).toLowerCase()===f).flatMap(r=>[+r.codeSeq||0,...(r.rows||[]).map(w=>codeNum(w.code))]))}
+async function spVoidAll(){const x=specFor(S.spFam),e=x&&effective(x);if(!e||working(x)||x.bad.length)return;const u=spUsedBy(e);
+  const v=await dialog(`<h3>整份作廢：${esc(e.title)}</h3><p>機種 <b>${esc(e.family)}</b>　${esc(e.no)} ${revTxt(e.rev)}（規格 ${(e.rows||[]).length} 項・圖面 ${(e.files||[]).length} 份）</p>
+   ${(e.files||[]).length?`<p class="hint">圖面：${e.files.map(f=>esc(f.name)).join('、')}</p>`:''}
+   <p>作廢後現場和管理者畫面都不再顯示，${esc(e.family)} 可以重新建立。檔案仍保留在資料夾，但畫面上沒有復原按鈕；圖面要放到別的機種，請先按「⬇ 下載」。</p>
+   ${u.length?`<p style="color:#991b1b">⚠ 有 ${u.length} 份 SOP 引用這份規格表，作廢後會顯示「規格表尚未生效」：${u.map(esc).join('、')}</p>`:''}
+   <label>作廢原因（必填）</label><input id="rs" placeholder="例：放錯機種">`,m=>m.querySelector('#rs').value.trim()||false,'整份作廢');
+  if(!v)return;
+  await guard(async()=>{const d=await spDir(e.specId,true);const now=await readJSON(d,'r'+pad(e.rev,2)+'.json','sop-spec');if(now.state!=='ok'||now.data.status!=='effective')throw new Error('這份規格表剛被改過（可能在別台電腦），請按 ⟳ 重新讀取後再試');
+    const at=nowIso();for(const r of [...revs(x).filter(r=>r.status!=='void'&&r.rev!==e.rev),e])await saveSpec(Object.assign({},r,{status:'void',voidFrom:r.status,voidNote:v,voidAt:at}));
+    S.spRev=0;S.spModel='';toast('已作廢：'+e.no+' '+e.title);render()})}
 async function spRevise(){const x=specFor(S.spFam),e=effective(x);
   const v=await dialog(`<h3>改版 ${esc(e.no)}</h3><p class="hint">會複製目前生效的 ${revTxt(e.rev)} 成為 ${revTxt(e.rev+1)} 草稿；核准前現場仍看到 ${revTxt(e.rev)}。編號（${esc(famCode(e.family))}-01…）沿用，SOP 的連結不會斷。</p><label>修訂原因（必填）</label><input id="rs">`,m=>m.querySelector('#rs').value.trim()||false,'建立改版草稿');
   if(!v)return;
@@ -838,7 +853,7 @@ async function spRevise(){const x=specFor(S.spFam),e=effective(x);
 async function spApprove(id){const x=S.specs[id],r=working(x);if(!r||r.status!=='pending')return;
   const ok=await dialog(`<h3>核准發佈規格表</h3><p><b>${esc(r.title)}</b> ${revTxt(r.rev)}（規格 ${(r.rows||[]).length} 項・圖面 ${(r.files||[]).length} 份）</p><p>生效日 ${today()}。${effective(x)?'目前的 '+revTxt(effective(x).rev)+' 會改成「已廢止」（保留可查）。':''}</p>`,()=>true,'核准發佈');
   if(!ok)return;
-  await guard(async()=>{let no=r.no;if(!no){no='SPEC-'+famCode(r.family);const used=new Set(Object.values(S.specs).filter(y=>y.id!==id).flatMap(y=>Object.values(y.revs).map(z=>z.no)).filter(Boolean));let k=2;const b=no;while(used.has(no))no=b+'-'+(k++)}
+  await guard(async()=>{let no=r.no;if(!no){no='SPEC-'+famCode(r.family);const used=new Set(Object.values(S.specs).filter(y=>y.id!==id).flatMap(y=>Object.values(y.revs).filter(z=>z.status!=='void').map(z=>z.no)).filter(Boolean));let k=2;const b=no;while(used.has(no))no=b+'-'+(k++)}
     await saveSpec(Object.assign({},r,{no,status:'effective',approvedAt:nowIso(),approvedBy:'管理者',effDate:today()}));
     for(const y of revs(x))if(y.status==='effective'&&y.rev!==r.rev)await saveSpec(Object.assign({},y,{status:'obsolete',obsoletedAt:nowIso()}));
     toast('已核准：'+no+' '+revTxt(r.rev));render()})}
@@ -889,7 +904,7 @@ async function importSpecDraft(name){const it=(S.inbox||[]).find(x=>x.name===nam
     const x=specFor(fam);const w=x&&working(x),e=x&&effective(x);
     let id='s'+uid(),rev=1,no='',base=null,redo=null;
     if(x){id=x.id;if(w&&w.status==='draft'){redo=w;base=w;rev=w.rev;no=w.no||''}else{base=e;rev=Math.max(...Object.keys(x.revs).map(Number))+1;no=e?e.no:''}}
-    const r={app:'sop-spec',v:1,specId:id,rev,no,status:'pending',title:str(d.title||(base?base.title:fam+' 規格表'),200),family:base?base.family:fam,rows:[],files:[],codeSeq:base?base.codeSeq||0:0,
+    const r={app:'sop-spec',v:1,specId:id,rev,no,status:'pending',title:str(d.title||(base?base.title:fam+' 規格表'),200),family:base?base.family:fam,rows:[],files:[],codeSeq:base?base.codeSeq||0:famSeq(fam),
       author:str(d.author||'數位員工（Claude）',60),source:str(d.source,500),reason:str(d.reason||(redo?redo.reason||'':base?'改版':'新制定'),300),createdAt:nowIso(),submittedAt:nowIso(),draftFrom:it.name,rejectHist:redo&&Array.isArray(redo.rejectHist)?redo.rejectHist:[]};
     r.codeSeq=Math.max(r.codeSeq,...(base?base.rows||[]:[]).map(z=>codeNum(z.code)),...(d.rows||[]).map(z=>CODE_RE.test(String(z.code||''))?codeNum(z.code):0));
     for(const z of d.rows||[])r.rows.push({id:uid(),code:CODE_RE.test(String(z.code||''))?String(z.code).toUpperCase():nextCode(r),cat:str(z.cat,60),item:str(z.item,200),val:str(z.val,120),tol:str(z.tol,80),unit:str(z.unit,30),models:Array.isArray(z.models)?z.models.map(m=>str(m,60).trim()).filter(Boolean).slice(0,50):exSplitM(z.models),src:str(z.src,200),note:str(z.note,500)});
@@ -1250,6 +1265,7 @@ document.addEventListener('click',async e=>{
     case 'spedit':return spStartEdit(spCurRev());
     case 'spsubmit':return spSubmit();
     case 'spvoid':return spVoid();
+    case 'spvoidall':return spVoidAll();
     case 'sprevise':return spRevise();
     case 'spapprove':return spApprove(t.dataset.id);
     case 'spreject':return spReject(t.dataset.id);
