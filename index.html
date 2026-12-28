@@ -152,7 +152,7 @@ body.exfocus .exdraw{border-radius:0;border:0}body.exfocus .exlist{border-radius
 <div id="app"></div>
 <script>
 'use strict';
-const APPVER='v0.4.5';
+const APPVER='v0.4.6';
 document.getElementById('ver').textContent=APPVER;
 const PROCS=[['10','拆解檢查'],['20','噴砂清洗'],['30','檢整組裝'],['40','噴漆塗層'],['50','性能測試']];
 const DEF_FAMILIES=["R5","Mink","COBRA","Seco","Dolphin","Panda","Puma","Samos","Fossa","Huckepack","其他品牌"];
@@ -1002,8 +1002,11 @@ function exHtml(x,r){const wk=working(x);const old=S.exRev&&r.status==='obsolete
 function exBalloons(g){const sel=S.exSel?String(S.exSel):'';const shown=new Set(exRowsShown(g).map(w=>String(w.pos)));const filt=!!(S.exQ.trim()||S.exF);
   const tagOf=p=>{const w=(g.rows||[]).find(w=>String(w.pos)===p);return w?exTags(w):[]};const R=Math.max(14,Math.round(Math.max(+g.w||0,+g.h||0)/90));
   const fit=new Set((g.rows||[]).filter(exRowFits).map(w=>String(w.pos)));const has=new Set((g.rows||[]).map(w=>String(w.pos)));
-  return (g.balloons||[]).map(b=>{const p=String(b.n);let c='';if(p===sel)c='hit';else if(filt&&shown.has(p))c=S.exF==='kit'?'kit':S.exF==='spare'?'spare':'hit';else if(S.exModel&&has.has(p)&&!fit.has(p))c='dim';
-    const [cx,cy]=exXY(g,b);return `<circle class="exb ${c}${S.admin&&exNoteFor(g,p)?' nt':''}" data-a="exb" data-n="${esc(p)}" cx="${cx}" cy="${cy}" r="${R}"/>`}).join('')}
+  const B=g.balloons||[];const near=b=>{let m=1e9;for(const o of B)if(o!==b){const d=Math.hypot(o.x-b.x,o.y-b.y);if(d>=4&&d<m)m=d}return m};
+  return B.map(b=>{const p=String(b.n);let c='';if(p===sel)c='hit';else if(filt&&shown.has(p))c=S.exF==='kit'?'kit':S.exF==='spare'?'spare':'hit';else if(S.exModel&&has.has(p)&&!fit.has(p))c='dim';
+    const [cx,cy]=exXY(g,b);return `<circle class="exb ${c}${S.admin&&exNoteFor(g,p)?' nt':''}" data-a="exb" data-n="${esc(p)}" cx="${cx}" cy="${cy}" r="${c==='hit'||c==='spare'||c==='kit'?R:Math.min(R,Math.max(9,Math.round(near(b)*.55)))}"/>`}).join('')}
+/* 編號排得很密時圈會重疊：以離點擊處最近的編號為準 */
+function exNearest(t,e){const sv=t.ownerSVGElement,m=sv&&sv.getScreenCTM();if(!m||!e||!e.clientX&&!e.clientY)return t;const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());let n=t,d0=1e9;sv.querySelectorAll('.exb').forEach(c=>{const d=Math.hypot(c.getAttribute('cx')-q.x,c.getAttribute('cy')-q.y);if(d<d0){d0=d;n=c}});return n}
 function exListHtml(g){const L=exRowsShown(g);const sel=S.exSel?String(S.exSel):'';const noB=new Set((g.rows||[]).map(w=>String(w.pos)).filter(p=>!(g.balloons||[]).some(b=>String(b.n)===p)));
   return `<table><thead><tr><th style="width:44px">Pos</th><th>名稱</th></tr></thead><tbody>${L.map(w=>`<tr id="exr-${esc(w.pos)}" class="${String(w.pos)===sel?'hit':''}" data-a="exr" data-p="${esc(w.pos)}"><td>${esc(w.pos)}${noB.has(String(w.pos))?'<div class="hint" title="圖上沒有這個編號的位置">—</div>':''}</td><td>${S.admin&&exNoteFor(g,w.pos)?'<span title="有修改意見">💬 </span>':''}<span class="zh">${esc(w.zh||w.en)}</span>${exTags(w).map(t=>`<span class="tag ${EXP_TAG[t][1]}">${EXP_TAG[t][0]}</span>`).join('')}${w.zh&&w.en?`<div class="en">${esc(w.en)}</div>`:''}${w.pn||w.qty?`<div class="pq">${w.pn?`料號 <b>${esc(w.pn)}</b>`:''}${w.pn&&w.qty?'・':''}${w.qty?'數量 '+esc(w.qty):''}</div>`:''}${Array.isArray(w.models)&&w.models.length?`<div class="hint" style="color:#0369a1">限 ${w.models.map(esc).join('、')}</div>`:''}${w.note?`<div class="hint">${esc(w.note)}</div>`:''}${String(w.pos)===sel&&L.filter(y=>String(y.pos)===sel)[0]===w?exNoteBox(g,w.pos):''}</td></tr>`).join('')||`<tr><td colspan="2" class="hint">沒有符合的零件</td></tr>`}</tbody></table>
   <div class="hint" style="padding:6px">${(g.rows||[]).length} 項${L.length!==(g.rows||[]).length?'，顯示 '+L.length+' 項':''}。SOP 步驟寫 <b>{零件:${esc(g.code)}-編號}</b> 會帶出這裡的零件。</div>`}
@@ -1288,7 +1291,7 @@ document.addEventListener('click',async e=>{
     case 'exfocus':S.exFocus=!S.exFocus;render();exFit();return;
     case 'exgrp':S.exPop='';S.exGrp=t.dataset.id;S.exQ='';S.exF='';S.exSel='';return render();
     case 'exgo':{const x=S.exps[t.dataset.id];if(!x)return;const r=cur(x);S.exModel='';S.exPop='';S.view='ex';S.exFam=r.family;S.exBook=x.id;S.exGrp='';S.exRev=0;S.exQ='';S.exF='';S.exSel='';return render()}
-    case 'exb':if(window.__exDragged&&Date.now()-window.__exDragged<200)return;return exSelect(t.dataset.n,false,true,[+t.getAttribute('cx'),+t.getAttribute('cy')]);
+    case 'exb':{if(window.__exDragged&&Date.now()-window.__exDragged<200)return;const c=exNearest(t,e);return exSelect(c.dataset.n,false,true,[+c.getAttribute('cx'),+c.getAttribute('cy')])}
     case 'expopx':return exHidePop();
     case 'exrot':{const g=exGroup(exCurRev());if(!g)return;const k=S.exBook+'/'+g.id;S.exRotTmp[k]=((S.exRotTmp[k]||0)+90)%360;delete EXV[S.exBook+'/'+S.exGrp];return render()}
     case 'exgrot':{const g=S.exEd.groups[+t.dataset.g];g.rot=((EXROTS.includes(+g.rot)?+g.rot:0)+90)%360;exMark();return render()}
