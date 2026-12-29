@@ -152,7 +152,7 @@ body.exfocus .exdraw{border-radius:0;border:0}body.exfocus .exlist{border-radius
 <div id="app"></div>
 <script>
 'use strict';
-const APPVER='v0.4.6';
+const APPVER='v0.4.7';
 document.getElementById('ver').textContent=APPVER;
 const PROCS=[['10','拆解檢查'],['20','噴砂清洗'],['30','檢整組裝'],['40','噴漆塗層'],['50','性能測試']];
 const DEF_FAMILIES=["R5","Mink","COBRA","Seco","Dolphin","Panda","Puma","Samos","Fossa","Huckepack","其他品牌"];
@@ -410,9 +410,12 @@ function drawSM(){
 function closeSM(){$('#sm')?.remove()}
 
 /* ---------- dialogs ---------- */
-function dialog(html,onOk,okTxt){return new Promise(res=>{const m=document.createElement('div');m.className='mask';m.innerHTML=`<div class="dlg">${html}<div class="row"><button class="btn o" data-x="c">取消</button><button class="btn" data-x="ok">${okTxt||'確定'}</button></div></div>`;document.body.appendChild(m);
+/* v0.4.7 單行欄位按 Enter＝按確定鈕；選字中、按住不放、多行欄位不算；noEnter＝只能按按鈕（整份作廢） */
+function dialog(html,onOk,okTxt,noEnter){return new Promise(res=>{const m=document.createElement('div');m.className='mask';m.innerHTML=`<div class="dlg">${html}<div class="row"><button class="btn o" data-x="c">取消</button><button class="btn" data-x="ok">${okTxt||'確定'}</button></div></div>`;document.body.appendChild(m);
   const first=m.querySelector('input,textarea,select');if(first)first.focus();
-  m.addEventListener('click',async e=>{const x=e.target.dataset.x;if(x==='c'){m.remove();res(null)}if(x==='ok'){const v=await onOk(m);if(v!==false&&v!==undefined){m.remove();res(v)}}})})}
+  let busy=false;const go=async()=>{if(busy)return;busy=true;try{const v=await onOk(m);if(v!==false&&v!==undefined){m.remove();res(v)}}finally{busy=false}};
+  m.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.keyCode===229||e.target.tagName!=='INPUT'||!['text','password'].includes(e.target.type))return;e.preventDefault();if(!noEnter&&!e.repeat)go()});
+  m.addEventListener('click',e=>{const x=e.target.dataset.x;if(x==='c'){m.remove();res(null)}if(x==='ok')go()})})}
 function lightbox(docId,p){const m=document.createElement('div');m.className='mask';m.id='lb';m.innerHTML=picHtml(docId,p,'');document.body.appendChild(m);hydrate(m);m.onclick=()=>m.remove()}
 
 async function login(){
@@ -420,7 +423,7 @@ async function login(){
     const ok=await dialog(`<h3>管理者登入</h3><p>資料夾裡還沒有 <b>_共用設定.json</b>（中繼會在 5～15 分鐘內放進來）。</p><p class="hint">急用時可以直接選入口網站的共用設定檔：SharePoint <b>01_共用設定\\共用設定.json</b>（只讀取，不會修改）。</p>`,()=>true,'選擇共用設定檔');
     if(!ok)return;
     try{const [fh]=await window.showOpenFilePicker({types:[{description:'共用設定',accept:{'application/json':['.json']}}]});const j=JSON.parse(await(await fh.getFile()).text());if(!j.adminHash){alert('這個檔案沒有管理密碼（adminHash），請選入口網站的共用設定.json。');return}S.shared=j;S.sharedSrc=fh.name;await IDB.set('sharedFile',fh)}catch(e){if(e.name!=='AbortError')alert('讀取失敗：'+e.message);return}}
-  const ok=await dialog(`<h3>管理者登入</h3><label>入口網站管理密碼</label><input id="pw" type="password" autocomplete="current-password">`,async m=>{const h=await adminHash(m.querySelector('#pw').value);if(h!==S.shared.adminHash){m.querySelector('#pw').value='';m.querySelector('label').textContent='密碼錯誤，請重新輸入';return false}return true},'登入');
+  const ok=await dialog(`<h3>管理者登入</h3><label>入口網站管理密碼</label><input id="pw" type="password" autocomplete="current-password">`,async m=>{const h=await adminHash(m.querySelector('#pw').value);if(h!==S.shared.adminHash){m.querySelector('#pw').value='';m.querySelector('#pw').focus();m.querySelector('label').textContent='密碼錯誤，請重新輸入';return false}return true},'登入');
   if(ok){S.admin=true;sessionStorage.setItem('sop_admin','1');render()}}
 
 /* ---------- write actions ---------- */
@@ -840,7 +843,7 @@ async function spVoidAll(){const x=specFor(S.spFam),e=x&&effective(x);if(!e||wor
    ${(e.files||[]).length?`<p class="hint">圖面：${e.files.map(f=>esc(f.name)).join('、')}</p>`:''}
    <p>作廢後現場和管理者畫面都不再顯示，${esc(e.family)} 可以重新建立。檔案仍保留在資料夾，但畫面上沒有復原按鈕；圖面要放到別的機種，請先按「⬇ 下載」。</p>
    ${u.length?`<p style="color:#991b1b">⚠ 有 ${u.length} 份 SOP 引用這份規格表，作廢後會顯示「規格表尚未生效」：${u.map(esc).join('、')}</p>`:''}
-   <label>作廢原因（必填）</label><input id="rs" placeholder="例：放錯機種">`,m=>m.querySelector('#rs').value.trim()||false,'整份作廢');
+   <label>作廢原因（必填）</label><input id="rs" placeholder="例：放錯機種">`,m=>m.querySelector('#rs').value.trim()||false,'整份作廢',true);
   if(!v)return;
   await guard(async()=>{const d=await spDir(e.specId,true);const now=await readJSON(d,'r'+pad(e.rev,2)+'.json','sop-spec');if(now.state!=='ok'||now.data.status!=='effective')throw new Error('這份規格表剛被改過（可能在別台電腦），請按 ⟳ 重新讀取後再試');
     const at=nowIso();for(const r of [...revs(x).filter(r=>r.status!=='void'&&r.rev!==e.rev),e])await saveSpec(Object.assign({},r,{status:'void',voidFrom:r.status,voidNote:v,voidAt:at}));
